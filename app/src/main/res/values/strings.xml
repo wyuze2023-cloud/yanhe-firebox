@@ -1,0 +1,7 @@
+<resources>
+    <string name="app_name">焰盒</string>
+    <string name="box_intro">把一场烟花秀装进桌上的盒子。</string>
+    <string name="box_lit">焰盒已点亮。</string>
+    <string name="light_box">点亮焰盒</string>
+    <string name="close_box">合上焰盒</string>
+</resources>
