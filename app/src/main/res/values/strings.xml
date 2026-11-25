@@ -1,7 +1,9 @@
 <resources>
     <string name="app_name">焰盒</string>
-    <string name="box_intro">把一场烟花秀装进桌上的盒子。</string>
-    <string name="box_lit">焰盒已点亮。</string>
-    <string name="light_box">点亮焰盒</string>
-    <string name="close_box">合上焰盒</string>
+    <string name="shape_sphere">球形</string>
+    <string name="shape_ring">圆环</string>
+    <string name="shape_heart">心形</string>
+    <string name="color_gold">配色 · 暖金</string>
+    <string name="color_blue">配色 · 冰蓝</string>
+    <string name="launch_firework">发射</string>
 </resources>
