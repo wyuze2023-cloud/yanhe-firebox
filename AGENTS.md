@@ -40,7 +40,7 @@ pico-cli interact route --device <serial> --project <app-project> \
 For development, authoring, audit, unknown targets or arguments, ambiguity, or runtime failure, read `./PICO-SPATIAL-AGENTIC-TOOLS.AGENTS.md` for the full PICO Spatial plugin guidance.
 <!-- pico-cli:plugin-context:pico-spatial-agentic-tools:end -->
 
-## 《焰盒》Spatial S12
+## 《焰盒》Spatial S13
 
 - 已完成平面预览、体积窗烟花与最小 Stage 放映闭环。用 Gradle Wrapper 构建，项目 SDK 固定在 6.2.8，applicationId 为 `app.yanhe.fireworks`。
 - `app/src/main/java/app/yanhe/fireworks/Main.kt` 定义平面窗、体积窗和 Mixed Stage。`content/HomePage.kt` 是编辑入口，`content/FireworkStage.kt` 实现场地展开、发射和返回，`platform/LaunchActivity.kt` 是入口。
@@ -59,3 +59,6 @@ For development, authoring, audit, unknown targets or arguments, ambiguity, or r
 - S12 普通单发、节目和连续放映共用独立编写的火星网格，包含亮核、柔光、两段亮迹、双扩散环、爆闪与下落余烬。800 槽位含 184 条主轨迹，1200 槽位含 284 条，另留 64 槽位绘制爆开层。没有引入参考应用资源。
 - SDK 6.2.8 / OS 6.2.1 模拟器实测，Stage 同一 DrawOrderGroup 内环境罩 order=0、火星 order=1 可保留彩色亮度。该结果只覆盖此版本组合。证据见 `.pico/evidence/S12-firework-verification.json`。
 - 本轮曾遇到中间 DEX 已更新、APK 内 DEX 陈旧的增量打包问题，通过 `clean assembleDebug` 恢复。再次遇到安装后代码未生效时，比较中间 DEX 与 APK DEX 哈希，再清理重构建。
+
+- S13 将 Ring 改为具有深度管径的环面分布，Heart 保留识别曲线并使用前后扭转弧层，二者另有四分之一轨迹组成中心星壳。Stage 放大场地时，粒子半径按场地缩放倒数补偿，保持亮核与亮迹清晰。视觉结构参考美国烟火协会术语，不复用资源。详见 `docs/参考_心跳粒子视觉研究.md`。
+- S13 clean build 和 7 项单测通过，模拟器已装当前 APK。一次 Stage 视觉录像因相机视角偏离舞台没有看到烟花，不能作为视觉验收证据。有效视角与 PICO Space 实机仍待验证。

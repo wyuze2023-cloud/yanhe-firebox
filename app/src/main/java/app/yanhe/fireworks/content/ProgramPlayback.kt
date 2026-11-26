@@ -93,6 +93,8 @@ internal class BurstFirework(owner: Entity, drawOrderGroup: DrawOrderGroup? = nu
         mesh.setVisible(false)
     }
 
+    fun setPointSizeScale(scale: Float) = mesh.setPointSizeScale(scale)
+
     fun advance(deltaSeconds: Float) {
         if (age >= 2.88f) return
         age += deltaSeconds.coerceIn(0f, 0.1f)
@@ -111,6 +113,12 @@ internal class ProgramRenderer(
     private var preparedRun: ProgramClock? = null
     private val meshes = mutableMapOf<Int, AnimatedFireworkMesh>()
     private var active: ProgramShot? = null
+    private var pointSizeScale = 1f
+
+    fun setPointSizeScale(scale: Float) {
+        pointSizeScale = scale.coerceIn(0.20f, 1f)
+        meshes.values.forEach { it.setPointSizeScale(pointSizeScale) }
+    }
 
     fun advance(deltaSeconds: Float) {
         val run = playback.run
@@ -119,7 +127,10 @@ internal class ProgramRenderer(
                 close()
                 if (run != null) {
                     for (shot in run.shots) {
-                        meshes[shot.id] = AnimatedFireworkMesh(owner, 800, shot, drawOrderGroup).apply { setVisible(false) }
+                        meshes[shot.id] = AnimatedFireworkMesh(owner, 800, shot, drawOrderGroup).apply {
+                            setPointSizeScale(pointSizeScale)
+                            setVisible(false)
+                        }
                     }
                     Log.i(Tag, "$surface start duration=${run.durationSeconds}")
                 }

@@ -1,0 +1,46 @@
+{
+  "milestone": "S13",
+  "status": "build-install-passed_visual-review-inconclusive",
+  "environment": {
+    "sdk": "6.2.8",
+    "os": "6.2.1",
+    "device": "emulator-5554",
+    "applicationId": "app.yanhe.fireworks"
+  },
+  "apk": {
+    "path": "app/build/outputs/apk/debug/app-debug.apk",
+    "sha256": "cb7b867aadc10ff7aab5c7501542b101dc1f49ae05b09e22baf0a91088b3552f",
+    "cleanBuild": "SUCCESS",
+    "unitTests": {
+      "tests": 7,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "projectDexHashesMatching": "4/4",
+    "experimentalApiCheck": "PASS"
+  },
+  "changes": {
+    "ring": "Toroidal shell with 0.31m maximum Z spread before stage scaling",
+    "heart": "Preserved recognizable contour with layered depth arcs",
+    "innerShell": "25% of ring and heart trajectories form a compact center star shell at 0.44 spread",
+    "stageClarity": "Spark, halo, streak, flash and ring widths multiply by inverse field expansion scale while flight positions continue to scale"
+  },
+  "visualEvidence": {
+    "capture": "s13-stage-depth-clear.mp4",
+    "captureResult": "SUCCESS, 29.309 seconds",
+    "review": "The emulator camera pose was outside the Stage scene, so no firework appeared. This recording does not verify shape depth or clarity.",
+    "cameraRestored": true
+  },
+  "appState": {
+    "program": "17 seconds, five shots",
+    "temporaryChangeRestored": "first shot sphere, gold, left",
+    "previewShape": "sphere",
+    "saved": "true"
+  },
+  "researchSource": "https://www.americanpyro.com/display-fireworks-glossary",
+  "limitations": [
+    "No valid emulator view of the revised effects in this round",
+    "No PICO Space hardware performance or optical verification"
+  ]
+}

@@ -131,6 +131,7 @@ internal class AnimatedFireworkMesh(
     private val raysX = FloatArray(rayCount)
     private val raysY = FloatArray(rayCount)
     private val raysZ = FloatArray(rayCount)
+    private val trajectoryScales = FloatArray(rayCount) { 1f }
     private val sizes = FloatArray(rayCount)
     private val brightness = FloatArray(rayCount)
     private val lifetimes = FloatArray(rayCount)
@@ -151,6 +152,7 @@ internal class AnimatedFireworkMesh(
         }
     }
     private val mesh: PointMesh
+    private var pointSizeScale = 1f
 
     init {
         // Reserve 64 slots for two expanding rings, scattered embers, and the burst flash.
@@ -163,20 +165,31 @@ internal class AnimatedFireworkMesh(
             val horizontal = sqrt(1f - height * height)
             val speed = 0.66f + (ray * 37 % 61) * 0.0057f
             val angle = ray * goldenAngle + phase
-            when (shot?.shape) {
+            val layeredShape = shot?.shape == BurstShape.Ring || shot?.shape == BurstShape.Heart
+            if (layeredShape && ray % 4 == 0) {
+                // A compact inner star shell borrows the real-world pistil arrangement.
+                raysX[ray] = horizontal * cos(angle).toFloat() * speed
+                raysY[ray] = height * speed
+                raysZ[ray] = horizontal * sin(angle).toFloat() * speed
+                trajectoryScales[ray] = 0.44f
+            } else when (shot?.shape) {
                 BurstShape.Ring -> {
-                    val ring = 0.94f + (ray % 13) * 0.01f
-                    raysX[ray] = cos(angle).toFloat() * ring
-                    raysY[ray] = sin(angle).toFloat() * ring
-                    raysZ[ray] = height * 0.13f + raysX[ray] * 0.22f
+                    // A toroidal shell keeps the ring readable while wrapping stars around depth.
+                    val tubeAngle = ray * goldenAngle * 1.73f
+                    val majorRadius = 0.84f + cos(tubeAngle).toFloat() * 0.10f
+                    raysX[ray] = cos(angle).toFloat() * majorRadius
+                    raysY[ray] = sin(angle).toFloat() * majorRadius
+                    raysZ[ray] = sin(tubeAngle).toFloat() * 0.24f + cos(angle).toFloat() * 0.07f
                 }
                 BurstShape.Heart -> {
                     val sine = sin(angle)
-                    val outline = 0.89f + (ray % 17) * 0.013f
+                    val shellLayer = (ray % 3 - 1) * 0.045f
+                    val outline = 0.89f + (ray % 17) * 0.013f + shellLayer
                     raysX[ray] = (sine * sine * sine * outline).toFloat()
                     raysY[ray] = ((13 * cos(angle) - 5 * cos(2 * angle) -
                         2 * cos(3 * angle) - cos(4 * angle) + 2) * outline / 16).toFloat()
-                    raysZ[ray] = height * 0.21f + raysX[ray] * 0.16f
+                    // Front and rear arcs form a twisted shell around the familiar heart outline.
+                    raysZ[ray] = (0.24f * sin(angle * 2.0).toFloat() + shellLayer * 1.4f + raysX[ray] * 0.12f)
                 }
                 else -> {
                     raysX[ray] = horizontal * cos(angle).toFloat() * speed
@@ -204,6 +217,10 @@ internal class AnimatedFireworkMesh(
 
     fun setVisible(visible: Boolean) {
         mesh.entity.enabled = visible
+    }
+
+    fun setPointSizeScale(scale: Float) {
+        pointSizeScale = scale.coerceIn(0.20f, 1f)
     }
 
     fun update(elapsed: Float, callerTid: Int): Boolean {
@@ -236,7 +253,7 @@ internal class AnimatedFireworkMesh(
             val fade = 1f - progress * progress * progress
             val shimmer = 1f - 0.18f * progress + 0.18f * progress * sin(age * 31f + ray * 2.4f)
             val light = 255f * fade * brightness[ray] * shimmer
-            val radius = sizes[ray] * (1f - progress * 0.42f)
+            val radius = sizes[ray] * (1f - progress * 0.42f) * pointSizeScale
             val baseColor = when (ray % 8) {
                 0 -> 0xFF65D8
                 1 -> 0xEFFF54
@@ -246,9 +263,10 @@ internal class AnimatedFireworkMesh(
             val cooling = if (palette == ShotPalette.Gold) 0x185AC4 else 0xD85475
             val rgb = blendSparkColor(baseColor, cooling, progress * progress * 0.7f)
             val core = blendSparkColor(rgb, 0xF4F7FF, (1f - progress) * 0.42f)
-            val headX = x + raysX[ray] * spread
-            val headY = y + raysY[ray] * spread - 0.061f * age * age
-            val headZ = raysZ[ray] * spread
+            val raySpread = spread * trajectoryScales[ray]
+            val headX = x + raysX[ray] * raySpread
+            val headY = y + raysY[ray] * raySpread - 0.061f * age * age
+            val headZ = raysZ[ray] * raySpread
             writeGlowPoint(buffer, point, headX, headY, headZ, radius, core, light.toInt())
             writeGlowPoint(buffer, point + 1, headX, headY, headZ, radius * 3.1f, rgb, (light * 0.50f).toInt())
             var previousX = headX
@@ -257,9 +275,10 @@ internal class AnimatedFireworkMesh(
             for (section in 0..1) {
                 val sampleAge = (age - (section + 1) * 0.12f).coerceAtLeast(0f)
                 val sampleSpread = sampleAge / (sampleAge + 0.32f) * reach
-                val tailX = x + raysX[ray] * sampleSpread
-                val tailY = y + raysY[ray] * sampleSpread - 0.061f * sampleAge * sampleAge
-                val tailZ = raysZ[ray] * sampleSpread
+                val trailSpread = sampleSpread * trajectoryScales[ray]
+                val tailX = x + raysX[ray] * trailSpread
+                val tailY = y + raysY[ray] * trailSpread - 0.061f * sampleAge * sampleAge
+                val tailZ = raysZ[ray] * trailSpread
                 writeGlowStreak(
                     buffer, point + 2 + section,
                     previousX, previousY, previousZ, tailX, tailY, tailZ,
@@ -280,15 +299,16 @@ internal class AnimatedFireworkMesh(
             val point = ray * 4
             val tail = (ray % 29) * 0.0036f * launch
             val spread = 0.008f * launch
-            val headX = x + raysX[ray] * spread
-            val headY = y + raysY[ray] * spread - tail
-            val headZ = raysZ[ray] * spread
+            val raySpread = spread * trajectoryScales[ray]
+            val headX = x + raysX[ray] * raySpread
+            val headY = y + raysY[ray] * raySpread - tail
+            val headZ = raysZ[ray] * raySpread
             val light = if (ray % 7 == 0) 175f * alpha else 10f * alpha
-            writeGlowPoint(buffer, point, headX, headY, headZ, sizes[ray], 0xF4F7FF, light.toInt())
-            writeGlowPoint(buffer, point + 1, headX, headY, headZ, sizes[ray] * 3f,
+            writeGlowPoint(buffer, point, headX, headY, headZ, sizes[ray] * pointSizeScale, 0xF4F7FF, light.toInt())
+            writeGlowPoint(buffer, point + 1, headX, headY, headZ, sizes[ray] * 3f * pointSizeScale,
                 palette.spark, (light * 0.18f).toInt())
             writeGlowStreak(buffer, point + 2, headX, headY, headZ,
-                headX, headY - 0.014f * launch, headZ, sizes[ray] * 0.7f, palette.spark, (light * 0.6f).toInt())
+                headX, headY - 0.014f * launch, headZ, sizes[ray] * 0.7f * pointSizeScale, palette.spark, (light * 0.6f).toInt())
             writeGlowPoint(buffer, point + 3, headX, headY, headZ, 0f, palette.spark, 0)
         }
         for (point in rayCount * 4 until pointCount) {
@@ -313,7 +333,7 @@ internal class AnimatedFireworkMesh(
                 writeGlowStreak(buffer, start + ring * 24 + segment,
                     x + headX, y + headY, headX * 0.18f,
                     x + tailX, y + tailY, tailX * 0.18f,
-                    0.007f * (1f - progress) + 0.001f, palette.core, light)
+                    (0.007f * (1f - progress) + 0.001f) * pointSizeScale, palette.core, light)
             }
         }
         for (ember in 0 until 12) {
@@ -323,15 +343,15 @@ internal class AnimatedFireworkMesh(
             val light = ((1f - progress) * (1f - progress) * 185f).toInt()
             writeGlowPoint(buffer, start + 48 + ember,
                 x + raysX[ray] * spread, y + raysY[ray] * spread - 0.048f * age * age,
-                raysZ[ray] * spread, 0.009f * (1f - progress), palette.core, light)
+                raysZ[ray] * spread, 0.009f * (1f - progress) * pointSizeScale, palette.core, light)
         }
         val flash = (1f - age / 0.34f).coerceIn(0f, 1f)
-        writeGlowPoint(buffer, start + 60, x, y, 0f, 0.11f + age.coerceAtMost(0.34f) * 0.23f,
+        writeGlowPoint(buffer, start + 60, x, y, 0f, (0.11f + age.coerceAtMost(0.34f) * 0.23f) * pointSizeScale,
             palette.spark, (flash * flash * 170f).toInt())
-        writeGlowPoint(buffer, start + 61, x, y, 0f, 0.045f, palette.core, (flash * 240f).toInt())
+        writeGlowPoint(buffer, start + 61, x, y, 0f, 0.045f * pointSizeScale, palette.core, (flash * 240f).toInt())
         writeGlowStreak(buffer, start + 62, x - 0.09f * flash, y, 0f, x + 0.09f * flash, y, 0f,
-            0.004f, palette.core, (flash * 200f).toInt())
-        writeGlowPoint(buffer, start + 63, x, y, 0f, 0.014f, 0xF4F7FF, (flash * 255f).toInt())
+            0.004f * pointSizeScale, palette.core, (flash * 200f).toInt())
+        writeGlowPoint(buffer, start + 63, x, y, 0f, 0.014f * pointSizeScale, 0xF4F7FF, (flash * 255f).toInt())
     }
 }
 

@@ -233,6 +233,9 @@ private class StageScene {
         if (expansion != appliedExpansion) {
             val scale = 1f + 3.6f * expansion
             field.components[TransformComponent::class.java]?.scaleVector = Vector3(scale, scale, scale)
+            val inverseScale = 1f / scale
+            burst?.setPointSizeScale(inverseScale)
+            programRenderer?.setPointSizeScale(inverseScale)
             backdrop.setOpacity(0.92f * expansion)
             appliedExpansion = expansion
             field.components[AccessibilityComponent::class.java]?.value =
