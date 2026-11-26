@@ -19,6 +19,7 @@ import java.nio.ByteBuffer
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
+import kotlin.math.sqrt
 
 private const val FansPerPoint = 2
 private const val TrianglesPerFan = 8
@@ -134,6 +135,59 @@ internal fun writeGlowPoint(
         buffer.putInt(sideOffset + PositionBytes, color)
         facingOffset += VertexStride
         sideOffset += VertexStride
+    }
+}
+
+internal fun writeGlowStreak(
+    buffer: ByteBuffer,
+    point: Int,
+    headX: Float,
+    headY: Float,
+    headZ: Float,
+    tailX: Float,
+    tailY: Float,
+    tailZ: Float,
+    radius: Float,
+    rgb: Int,
+    alpha: Int,
+) {
+    val dx = headX - tailX
+    val dy = headY - tailY
+    val dz = headZ - tailZ
+    val length = sqrt(dx * dx + dy * dy + dz * dz)
+    if (length < 0.000001f) {
+        writeGlowPoint(buffer, point, headX, headY, headZ, radius, rgb, alpha)
+        return
+    }
+    val planarLength = sqrt(dx * dx + dy * dy)
+    val sideX = if (planarLength > 0.000001f) -dy / planarLength else 1f
+    val sideY = if (planarLength > 0.000001f) dx / planarLength else 0f
+    val secondX = -dz * sideY / length
+    val secondY = dz * sideX / length
+    val secondZ = (dx * sideY - dy * sideX) / length
+    val centerX = (headX + tailX) * 0.5f
+    val centerY = (headY + tailY) * 0.5f
+    val centerZ = (headZ + tailZ) * 0.5f
+    val alongScale = 0.5f + radius / length
+    val axisX = dx * alongScale
+    val axisY = dy * alongScale
+    val axisZ = dz * alongScale
+    val core = rgb or (alpha.coerceIn(0, 255) shl 24)
+    var offset = point * PointStride
+    // Overlapping, crossed ellipses keep a short 3D light streak visible from oblique views.
+    for (fan in 0 until FansPerPoint) {
+        val widthX = (if (fan == 0) sideX else secondX) * radius
+        val widthY = (if (fan == 0) sideY else secondY) * radius
+        val widthZ = (if (fan == 0) 0f else secondZ) * radius
+        for (vertex in 0 until VerticesPerFan) {
+            val along = FanX[vertex]
+            val across = FanY[vertex]
+            buffer.putFloat(offset, centerX + axisX * along + widthX * across)
+            buffer.putFloat(offset + Float.SIZE_BYTES, centerY + axisY * along + widthY * across)
+            buffer.putFloat(offset + 2 * Float.SIZE_BYTES, centerZ + axisZ * along + widthZ * across)
+            buffer.putInt(offset + PositionBytes, if (vertex == 0) core else rgb)
+            offset += VertexStride
+        }
     }
 }
 

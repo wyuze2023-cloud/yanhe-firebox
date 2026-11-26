@@ -1,0 +1,66 @@
+{
+  "milestone": "S11 procedural spark trails and light envelopes",
+  "date": "2026-11-27",
+  "device": {
+    "serial": "emulator-5554",
+    "avd": "Pico_Emulator_6_2",
+    "osBundle": "6.2.1",
+    "type": "emulator",
+    "physicalPicoSpaceValidated": false
+  },
+  "sdkBom": "6.2.8",
+  "package": "app.yanhe.fireworks",
+  "apk": "app/build/outputs/apk/debug/app-debug.apk",
+  "apkSha256": "23dd1e9f9d0b01fea1be7f7628e0fa9b2b70aec7f9c74b27426c2c69e09486bd",
+  "implementation": {
+    "sparkSlots": ["sharp core", "soft halo", "first streak", "second streak"],
+    "sparkLifetimeSeconds": [1.5, 2.23],
+    "deterministicPerShotSeed": true,
+    "newThirdPartyAssets": 0,
+    "referenceApplicationAssetsCopied": 0,
+    "frameVertexCountChanged": false,
+    "scope": "Shared program rendering in Volume and Stage, plus continuous Volume rendering"
+  },
+  "verification": {
+    "assembleDebug": "passed",
+    "unitTests": {"total": 6, "failures": 0, "errors": 0},
+    "newRegressionCoverage": ["finite axial and oblique vertices", "slot boundaries", "center and edge alpha", "zero-length point fallback"],
+    "experimentalApiScan": "passed",
+    "accessibilityProjectAudit": "passed",
+    "accessibilityStageScenarioAudit": "passed",
+    "accessibilityVolumeProgramScenarioAudit": "passed",
+    "stageProgram": "Four shots at 1/5/8/11 seconds completed in 14 seconds",
+    "pauseResumeReplay": "Observed continue control at 1/14 seconds after pausing, then pause control at 2/14 seconds after resuming",
+    "returnToEditor": "Observed editor controls and saved four-shot program after Stage return",
+    "crashBuffer": "empty at capture after final APK installation"
+  },
+  "benchmark": {
+    "measurement": "Application firework update CPU and wall duration, not GPU frame time or headset frame rate",
+    "warmupFramesPerTier": 90,
+    "samplesPerTier": 1000,
+    "tiers": [
+      {"meshSlots": 0, "cpuP50Ms": 0.005280, "cpuP95Ms": 0.008647, "wallP50Ms": 0.003607, "wallP95Ms": 0.006502},
+      {"meshSlots": 400, "cpuP50Ms": 1.293155, "cpuP95Ms": 2.064439, "wallP50Ms": 1.614314, "wallP95Ms": 2.782601},
+      {"meshSlots": 800, "cpuP50Ms": 2.273525, "cpuP95Ms": 3.369996, "wallP50Ms": 2.699103, "wallP95Ms": 10.163010},
+      {"meshSlots": 1200, "cpuP50Ms": 3.316486, "cpuP95Ms": 5.322294, "wallP50Ms": 3.867162, "wallP95Ms": 9.638955}
+    ],
+    "historical1200SlotCpuP95Ms": 2.986,
+    "historicalComparison": "CPU cost increased against the previous isolated emulator record. Capture and host conditions differ. No performance improvement claim.",
+    "log": "s11-benchmark-final.log"
+  },
+  "evidence": {
+    "finalExpandedStageVideo": "s11-final-expanded.mp4",
+    "initialExpandedStageVideo": "s11-stage.mp4",
+    "projectAudit": "s11-project-audit.json",
+    "stageAudit": "s11-stage-audit.json",
+    "volumeAudit": "s11-volume-audit.json",
+    "buildAndTestLog": "s11-build-tests.log"
+  },
+  "remainingValidation": [
+    "PICO Space compatibility, input and actual CPU/GPU performance",
+    "Dedicated 30-degree shape inspection",
+    "Ring-shaped program shot visual validation in this iteration",
+    "Manual SDK ParticleComponent single-burst path uses the preceding implementation",
+    "Initial straight-ahead Volume recording shows the editor because the Volume window opens on the right. That recording is excluded from visual acceptance."
+  ]
+}

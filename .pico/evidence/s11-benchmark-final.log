@@ -1,0 +1,6 @@
+11-27 00:15:52.241  8499  8499 I YanheShow: Benchmark started
+11-27 00:16:10.383  8499  8499 I YanheShow: Benchmark points=0 frames=1000 warmup=90 cpuP50Ns=5280 cpuP95Ns=8647 wallP50Ns=3607 wallP95Ns=6502
+11-27 00:16:28.683  8499  8499 I YanheShow: Benchmark points=400 frames=1000 warmup=90 cpuP50Ns=1293155 cpuP95Ns=2064439 wallP50Ns=1614314 wallP95Ns=2782601
+11-27 00:16:46.934  8499  8499 I YanheShow: Benchmark points=800 frames=1000 warmup=90 cpuP50Ns=2273525 cpuP95Ns=3369996 wallP50Ns=2699103 wallP95Ns=10163010
+11-27 00:17:05.394  8499  8499 I YanheShow: Benchmark points=1200 frames=1000 warmup=90 cpuP50Ns=3316486 cpuP95Ns=5322294 wallP50Ns=3867162 wallP95Ns=9638955
+11-27 00:17:05.394  8499  8499 I YanheShow: Benchmark complete

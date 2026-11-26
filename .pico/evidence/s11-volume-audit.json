@@ -1,0 +1,44 @@
+{
+  "tool_name": "accessibility.runtime-audit",
+  "tool_status": "SUCCESS",
+  "summary": "Runtime A11Y scenario audit found 0 error(s); 2 component(s) remain outside this capture.",
+  "data": {
+    "packageName": "app.yanhe.fireworks",
+    "passed": true,
+    "scope": {
+      "kind": "scenario",
+      "scenario": "volume-program",
+      "pendingComponentIds": [
+        "entity:ba12c8b635e6a62e",
+        "attachment:af8bf9c81b283259"
+      ]
+    },
+    "snapshot": {
+      "id": "s_849544",
+      "revision": 849544,
+      "nodeCount": 31,
+      "windowCount": 1,
+      "truncated": false,
+      "attempts": 1,
+      "stable": true,
+      "requiredStableCaptures": 1
+    },
+    "coverage": {
+      "totalRequiredComponents": 3,
+      "requiredComponents": 1,
+      "discoveredComponents": 1
+    },
+    "counts": {
+      "error": 0,
+      "warning": 0,
+      "info": 0
+    },
+    "findings": []
+  },
+  "errors": [],
+  "resources": [],
+  "meta": {
+    "format": "json",
+    "truncated": false
+  }
+}

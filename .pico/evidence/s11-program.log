@@ -1,0 +1,18 @@
+11-27 00:17:47.599  8499  8499 I YanheProgram: volume start duration=14
+11-27 00:17:48.482  8499  8499 I YanheProgram: volume launch id=1 at=1 shape=Sphere palette=Gold position=Left seed=238
+11-27 00:17:52.482  8499  8499 I YanheProgram: volume launch id=2 at=5 shape=Heart palette=Gold position=Right seed=617
+11-27 00:17:55.482  8499  8499 I YanheProgram: volume launch id=3 at=8 shape=Heart palette=Gold position=Right seed=937
+11-27 00:17:58.482  8499  8499 I YanheProgram: volume launch id=4 at=11 shape=Heart palette=Gold position=Right seed=-1267643985
+11-27 00:18:01.482  8499  8499 I YanheProgram: volume complete duration=14
+11-27 00:18:24.001  8499  8499 I YanheProgram: stage start duration=14
+11-27 00:18:24.882  8499  8499 I YanheProgram: stage launch id=1 at=1 shape=Sphere palette=Gold position=Left seed=238
+11-27 00:18:28.883  8499  8499 I YanheProgram: stage launch id=2 at=5 shape=Heart palette=Gold position=Right seed=617
+11-27 00:18:31.883  8499  8499 I YanheProgram: stage launch id=3 at=8 shape=Heart palette=Gold position=Right seed=937
+11-27 00:18:34.882  8499  8499 I YanheProgram: stage launch id=4 at=11 shape=Heart palette=Gold position=Right seed=-1267643985
+11-27 00:18:37.899  8499  8499 I YanheProgram: stage complete duration=14
+11-27 00:19:17.269  8499  8499 I YanheProgram: stage start duration=14
+11-27 00:19:18.132  8499  8499 I YanheProgram: stage launch id=1 at=1 shape=Sphere palette=Gold position=Left seed=238
+11-27 00:19:22.149  8499  8499 I YanheProgram: stage launch id=2 at=5 shape=Heart palette=Gold position=Right seed=617
+11-27 00:19:25.132  8499  8499 I YanheProgram: stage launch id=3 at=8 shape=Heart palette=Gold position=Right seed=937
+11-27 00:19:28.149  8499  8499 I YanheProgram: stage launch id=4 at=11 shape=Heart palette=Gold position=Right seed=-1267643985
+11-27 00:19:31.149  8499  8499 I YanheProgram: stage complete duration=14
