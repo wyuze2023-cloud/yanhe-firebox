@@ -1,0 +1,99 @@
+{
+  "tool_name": "accessibility.inventory",
+  "tool_status": "SUCCESS",
+  "summary": "Inventoried 3 Spatial accessibility candidate(s).",
+  "data": {
+    "projectRoot": "E:\\VR竞赛",
+    "filesScanned": 2,
+    "unsupportedFiles": [],
+    "candidates": [
+      {
+        "candidateId": "entity:ba12c8b635e6a62e",
+        "semanticAnchor": "ba12c8b635e6a62e",
+        "kind": "entity",
+        "source": {
+          "file": "app/src/main/java/app/yanhe/fireworks/content/FireworkStage.kt",
+          "line": 89,
+          "endLine": 89,
+          "symbol": "FireworkStage"
+        },
+        "labelHint": "烟花场地",
+        "suggestedSemanticId": "scene.firework_field",
+        "actionHints": [],
+        "stateHints": [
+          "value"
+        ],
+        "businessSymbols": [],
+        "binding": {
+          "kind": "spatial",
+          "ownerExpression": "scene.field",
+          "sdkComponentDeclaration": true,
+          "sdkActionRegistration": true
+        }
+      },
+      {
+        "candidateId": "attachment:af8bf9c81b283259",
+        "semanticAnchor": "af8bf9c81b283259",
+        "kind": "attachment",
+        "source": {
+          "file": "app/src/main/java/app/yanhe/fireworks/content/FireworkStage.kt",
+          "line": 95,
+          "endLine": 95,
+          "symbol": "FireworkStage"
+        },
+        "labelHint": "放映控制",
+        "suggestedSemanticId": "scene.stage_controls",
+        "actionHints": [],
+        "stateHints": [
+          "value"
+        ],
+        "businessSymbols": [],
+        "binding": {
+          "kind": "spatial",
+          "ownerExpression": "panel",
+          "sdkComponentDeclaration": true,
+          "sdkActionRegistration": true
+        }
+      },
+      {
+        "candidateId": "attachment:24b208d4970cc8b4",
+        "semanticAnchor": "24b208d4970cc8b4",
+        "kind": "attachment",
+        "source": {
+          "file": "app/src/main/java/app/yanhe/fireworks/content/FireworkVolume.kt",
+          "line": 182,
+          "endLine": 182,
+          "symbol": "FireworkScene"
+        },
+        "labelHint": "桌面烟花场地",
+        "suggestedSemanticId": "scene.volume_field",
+        "actionHints": [],
+        "stateHints": [
+          "value"
+        ],
+        "businessSymbols": [],
+        "binding": {
+          "kind": "spatial",
+          "ownerExpression": "scene.field.entity",
+          "sdkComponentDeclaration": true,
+          "sdkActionRegistration": true
+        }
+      }
+    ],
+    "unresolved": [],
+    "summary": {
+      "candidateCount": 3,
+      "attachments": 2,
+      "entities": 1,
+      "unresolvedCount": 0,
+      "unresolvedLabels": 0,
+      "unsupportedFileCount": 0
+    }
+  },
+  "errors": [],
+  "resources": [],
+  "meta": {
+    "format": "json",
+    "truncated": false
+  }
+}

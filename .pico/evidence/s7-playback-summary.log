@@ -1,0 +1,5 @@
+11-26 20:12:21.983  3512  3512 I YanheProgram: stage start duration=12
+11-26 20:12:22.870  3512  3512 I YanheProgram: stage launch id=1 at=1 shape=Sphere palette=Gold position=Left seed=238
+11-26 20:12:26.870  3512  3512 I YanheProgram: stage launch id=2 at=5 shape=Ring palette=Blue position=Center seed=617
+11-26 20:12:29.870  3512  3512 I YanheProgram: stage launch id=3 at=8 shape=Heart palette=Gold position=Right seed=937
+11-26 20:12:33.870  3512  3512 I YanheProgram: stage complete duration=12

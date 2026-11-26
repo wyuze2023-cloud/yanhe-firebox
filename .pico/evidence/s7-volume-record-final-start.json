@@ -1,0 +1,60 @@
+{
+  "tool_name": "capture.record.start",
+  "tool_status": "SUCCESS",
+  "summary": "Camera recording started for session s7-volume-final.",
+  "data": {
+    "session": "C:\\Users\\W\\.pico\\cli\\camera-evidence\\s7-volume-final",
+    "success": true,
+    "workerPid": 35148,
+    "streamPid": 26388,
+    "pose": {
+      "position": [
+        1.28557,
+        0,
+        -1.53209
+      ],
+      "rotation": [
+        0.9396927112094517,
+        0,
+        -0.342019894888923,
+        0
+      ]
+    },
+    "originalPose": {
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "rotation": [
+        1,
+        0,
+        0,
+        0
+      ]
+    },
+    "injected": true,
+    "optics": {
+      "id": "emulator-104x71.5-spatial-full-v2",
+      "horizontalFovDegrees": 104,
+      "verticalFovDegrees": 71.5,
+      "viewportLayout": "full",
+      "viewportRotation": "none",
+      "source": "device-profile",
+      "deviceType": "emulator"
+    },
+    "recording": true,
+    "corrections": 0,
+    "status": "recording",
+    "outPath": "E:\\VR竞赛\\.pico\\evidence\\s7-volume-program-final.mp4",
+    "recordingId": "f7f83ed1-09ec-4fcb-96a8-d81ff5b35bb4",
+    "resultPath": "C:\\Users\\W\\.pico\\cli\\camera-recordings\\f7f83ed1-09ec-4fcb-96a8-d81ff5b35bb4.json",
+    "processId": 35148
+  },
+  "errors": [],
+  "resources": [],
+  "meta": {
+    "format": "json",
+    "truncated": false
+  }
+}

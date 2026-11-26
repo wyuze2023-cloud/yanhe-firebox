@@ -1,0 +1,123 @@
+{
+  "milestone": "S7 shared program and three-container playback",
+  "date": "2026-11-26",
+  "timezone": "Asia/Shanghai",
+  "package": "app.yanhe.fireworks",
+  "sdk": "6.2.8",
+  "status": "functional acceptance passed on emulator, product visual polish and persistence pending",
+  "apk": "E:\\VR竞赛\\app\\build\\outputs\\apk\\debug\\app-debug.apk",
+  "apkSha256": "3084c97fc8994b04d0a4eecb79c96c4e9bb1b683b4a8d7d78853f861b5ea40b5",
+  "target": {
+    "id": "emulator-5554",
+    "type": "emulator",
+    "avd": "Pico_Emulator_6_2",
+    "system": "6.2.1"
+  },
+  "connectedHardware": {
+    "id": "PA7M11MGG8110425W",
+    "model": "Pico Neo 3",
+    "os": "5.13.7",
+    "androidApi": 29,
+    "appMinApi": 35,
+    "compatible": false,
+    "installed": false,
+    "reason": "Connected device API 29 is below application minSdk 35"
+  },
+  "implementation": {
+    "durationSeconds": 12,
+    "fixedShotCount": 3,
+    "minimumSpacingSeconds": 3,
+    "pointsPerActiveShot": 800,
+    "maximumActiveShots": 1,
+    "storage": "process lifetime only",
+    "stageExpansion": "application-owned scale 1 to 4.6 and environment mask opacity"
+  },
+  "validatedProgram": [
+    {
+      "id": 1,
+      "seconds": 1,
+      "shape": "Sphere",
+      "palette": "Gold",
+      "position": "Left",
+      "seed": 238
+    },
+    {
+      "id": 2,
+      "seconds": 5,
+      "shape": "Ring",
+      "palette": "Blue",
+      "position": "Center",
+      "seed": 617
+    },
+    {
+      "id": 3,
+      "seconds": 8,
+      "shape": "Heart",
+      "palette": "Gold",
+      "position": "Right",
+      "seed": 937
+    }
+  ],
+  "checks": {
+    "editorTimeShapePalettePosition": true,
+    "volumePauseResumeCompleteReplay": true,
+    "stagePauseResumeCompleteReplay": true,
+    "stagePausedProgressSnapshotsBothSeconds": 1,
+    "sameProgramParametersAcrossSurfaces": true,
+    "stageReturnAfterNaturalCompletion": true,
+    "stageReturnWhilePlaying": true,
+    "editedSecondShotRetainedAfterReturns": true,
+    "singleEditorControlSetAfterFinalReturn": true,
+    "projectAuditErrors": 0,
+    "stageScenarioAuditErrors": 0,
+    "volumeScenarioAuditErrors": 0,
+    "experimentalApiAuditPassed": true,
+    "styleAuditErrors": 0,
+    "styleAuditWarnings": 0,
+    "unitTests": 3,
+    "unitTestFailures": 0
+  },
+  "evidence": {
+    "build": "s7-final-build-tests.log",
+    "style": "s7-final-style-audit.log",
+    "projectAudit": "s7-final-project-audit.json",
+    "stageRuntimeAudit": "s7-stage-runtime-audit.json",
+    "volumeRuntimeAudit": "s7-volume-runtime-final.json",
+    "volumeProgramLog": "s7-program-runtime-final.log",
+    "stageProgramLog": "s7-playback-summary.log",
+    "stageReturnLog": "s7-lifecycle-summary.log",
+    "stagePaused": [
+      "s7-stage-paused-a.json",
+      "s7-stage-paused-b.json"
+    ],
+    "interruptedReturn": "s7-stage-interrupted-return-final.json",
+    "finalEditor": "s7-final-editor-restored.json",
+    "volumeRecording": "s7-volume-readable.mp4",
+    "volumeInspectedFrames": "s7-volume-bursts.png",
+    "stageRecording": "s7-stage-final.mp4",
+    "stageInspectedFrames": "s7-stage-final-contact.png"
+  },
+  "visualReview": {
+    "volume": "Sphere, ring and heart with gold/blue palettes and three relative positions are recognizable in inspected frames",
+    "stage": "Gold sphere, blue ring and gold heart observed across recordings; s7-stage-final has left-edge clipping of sphere; overview has room-geometry occlusion",
+    "remaining": [
+      "Default volume placement is distant and lateral to editor",
+      "Bright room background reduces spark contrast",
+      "Stage default and overview framing need product polish",
+      "30-degree shape comparison remains to be captured"
+    ]
+  },
+  "pending": [
+    "Versioned local persistence and recovery",
+    "Program export and variable shot count",
+    "System exit regression",
+    "Compatible OS 6 hardware input and sustained frame-time testing"
+  ],
+  "performanceScope": "S5 CPU benchmark is historical; S7 frame timing and real-device 72 Hz have not been measured",
+  "diagnostics": [
+    "Emulator restarted after earlier memory-pressure startup issue",
+    "Clean rebuild repaired stale resource-ID label mismatch",
+    "CLI source-parser false positive avoided by import placement; installed tooling was not modified",
+    "Camera injection restored after captures; no owned recording remains"
+  ]
+}

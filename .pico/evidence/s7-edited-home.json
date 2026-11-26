@@ -1,0 +1,17 @@
+{
+  "tool_name": "interact.query",
+  "tool_status": "FAILED",
+  "summary": "No accessibility root matched package=app.yanhe.fireworks, windowId=-1 within 2000 ms.",
+  "data": null,
+  "errors": [
+    {
+      "code": "TARGET_ROOT_TIMEOUT",
+      "message": "No accessibility root matched package=app.yanhe.fireworks, windowId=-1 within 2000 ms."
+    }
+  ],
+  "resources": [],
+  "meta": {
+    "format": "json",
+    "truncated": false
+  }
+}

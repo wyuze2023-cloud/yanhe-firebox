@@ -1,0 +1,86 @@
+{
+  "tool_name": "capture.camera.batch",
+  "tool_status": "SUCCESS",
+  "summary": "Camera plan completed.",
+  "data": {
+    "success": true,
+    "workerPid": 35148,
+    "streamPid": 26388,
+    "pose": {
+      "position": [
+        1.28557,
+        0,
+        -1.53209
+      ],
+      "rotation": [
+        0.9396927112094517,
+        0,
+        -0.342019894888923,
+        0
+      ]
+    },
+    "originalPose": {
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "rotation": [
+        1,
+        0,
+        0,
+        0
+      ]
+    },
+    "injected": true,
+    "optics": {
+      "id": "emulator-104x71.5-spatial-full-v2",
+      "horizontalFovDegrees": 104,
+      "verticalFovDegrees": 71.5,
+      "viewportLayout": "full",
+      "viewportRotation": "none",
+      "source": "device-profile",
+      "deviceType": "emulator"
+    },
+    "recording": false,
+    "corrections": 0,
+    "results": [
+      {
+        "kind": "move",
+        "before": {
+          "position": [
+            0,
+            0,
+            0
+          ],
+          "rotation": [
+            0.9396927112094517,
+            0,
+            -0.342019894888923,
+            0
+          ]
+        },
+        "pose": {
+          "position": [
+            1.28557,
+            0,
+            -1.53209
+          ],
+          "rotation": [
+            0.9396927112094517,
+            0,
+            -0.342019894888923,
+            0
+          ]
+        },
+        "durationMs": 648
+      }
+    ]
+  },
+  "errors": [],
+  "resources": [],
+  "meta": {
+    "format": "json",
+    "truncated": false
+  }
+}

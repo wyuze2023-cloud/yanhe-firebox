@@ -1,0 +1,17 @@
+{
+  "tool_name": "app.install",
+  "tool_status": "FAILED",
+  "summary": "Unknown option `--apk`",
+  "data": null,
+  "errors": [
+    {
+      "code": "USAGE_ERROR",
+      "message": "Unknown option `--apk`"
+    }
+  ],
+  "resources": [],
+  "meta": {
+    "format": "json",
+    "truncated": false
+  }
+}

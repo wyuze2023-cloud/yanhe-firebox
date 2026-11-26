@@ -1,0 +1,7 @@
+11-26 20:34:14.603 22959 22959 I YanheStorage: Loaded program times=[1, 4, 8] new=false
+11-26 20:34:38.810 23214 23214 I YanheStorage: Loaded program times=[1, 4, 8] new=false
+11-26 20:34:43.623 23214 23214 I YanheStorage: Saved program times=[1, 5, 8]
+11-26 20:34:46.965 23214 23214 I YanheStorage: Saved program times=[1, 5, 8]
+11-26 20:34:50.347 23214 23214 I YanheStorage: Saved program times=[1, 5, 8]
+11-26 20:34:53.761 23214 23214 I YanheStorage: Saved program times=[1, 5, 8]
+11-26 20:35:09.864 23584 23584 I YanheStorage: Loaded program times=[1, 5, 8] new=false

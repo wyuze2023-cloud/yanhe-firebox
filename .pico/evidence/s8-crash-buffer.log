@@ -1,0 +1,44 @@
+--------- beginning of crash
+11-26 20:34:16.379 23027 23045 F libc    : Fatal signal 6 (SIGABRT), code -1 (SI_QUEUE) in tid 23045 (Thread-3), pid 23027 (.fireworks.test)
+11-26 20:34:16.886 23111 23111 F DEBUG   : *** *** *** *** *** *** *** *** *** *** *** *** *** *** *** ***
+11-26 20:34:16.886 23111 23111 F DEBUG   : Build fingerprint: 'Pico/swan/pico_spaceos_emulator_x86_64:16/BQ2A.260122.002-BP2A.250705.008/20261110154420:user/test-keys'
+11-26 20:34:16.886 23111 23111 F DEBUG   : Revision: '0'
+11-26 20:34:16.886 23111 23111 F DEBUG   : ABI: 'x86_64'
+11-26 20:34:16.886 23111 23111 F DEBUG   : Timestamp: 2026-11-26 20:34:16.438115656+0800
+11-26 20:34:16.886 23111 23111 F DEBUG   : Process uptime: 3s
+11-26 20:34:16.886 23111 23111 F DEBUG   : Cmdline: app.yanhe.fireworks.test
+11-26 20:34:16.886 23111 23111 F DEBUG   : pid: 23027, tid: 23045, name: Thread-3  >>> app.yanhe.fireworks.test <<<
+11-26 20:34:16.886 23111 23111 F DEBUG   : uid: 10091
+11-26 20:34:16.886 23111 23111 F DEBUG   : signal 6 (SIGABRT), code -1 (SI_QUEUE), fault addr --------
+11-26 20:34:16.886 23111 23111 F DEBUG   : Abort message: 'JNI DETECTED ERROR IN APPLICATION: JNI NewGlobalRef called with pending exception java.lang.UnsatisfiedLinkError: dlopen failed: "/apex/com.pico.spatial.runtime_service/priv-app/SpatialRuntimeService@BQ2A.260122.002-BP2A.250705.008/SpatialRuntimeService.apk!/lib/arm64-v8a/libspatial_client.so" is for EM_AARCH64 (183) instead of EM_X86_64 (62)
+11-26 20:34:16.886 23111 23111 F DEBUG   :   at void java.lang.Runtime.loadLibrary0(java.lang.ClassLoader, java.lang.Class, java.lang.String) (Runtime.java:1090)
+11-26 20:34:16.886 23111 23111 F DEBUG   :   at void java.lang.Runtime.loadLibrary0(java.lang.Class, java.lang.String) (Runtime.java:1012)
+11-26 20:34:16.886 23111 23111 F DEBUG   :   at void java.lang.System.loadLibrary(java.lang.String) (System.java:1765)
+11-26 20:34:16.886 23111 23111 F DEBUG   :   at void com.pico.spatial.runtime.Client.<clinit>() (Client.java:36)
+11-26 20:34:16.886 23111 23111 F DEBUG   : 
+11-26 20:34:16.886 23111 23111 F DEBUG   :     in call to NewGlobalRef'
+11-26 20:34:16.886 23111 23111 F DEBUG   :     rax 0000000000000000  rbx 00000000000059f3  rcx 00007d86ee9143b4  rdx 0000000000000006
+11-26 20:34:16.886 23111 23111 F DEBUG   :     r8  00007d8444e8d780  r9  00007d8444e8d780  r10 00007d8444e8d740  r11 0000000000000207
+11-26 20:34:16.886 23111 23111 F DEBUG   :     r12 00007d849d23a950  r13 000000000000000d  r14 0000000000005a05  r15 00007d8444e8d810
+11-26 20:34:16.886 23111 23111 F DEBUG   :     rdi 00000000000059f3  rsi 0000000000005a05
+11-26 20:34:16.886 23111 23111 F DEBUG   :     rbp 00007d8444e8d7e0  rsp 00007d8444e8d740  rip 00007d86ee9143b4
+11-26 20:34:16.886 23111 23111 F DEBUG   : 18 total frames
+11-26 20:34:16.886 23111 23111 F DEBUG   : backtrace:
+11-26 20:34:16.886 23111 23111 F DEBUG   :       #00 pc 000000000006e3b4  /apex/com.android.runtime/lib64/bionic/libc.so (abort+196) (BuildId: 438bd00e9febca6f555631c7c5febc24)
+11-26 20:34:16.886 23111 23111 F DEBUG   :       #01 pc 00000000008b85d9  /apex/com.android.art/lib64/libart.so (art::Runtime::Abort(char const*)+1609) (BuildId: f90b9fbca7eacfd0863fa088789a8d2c)
+11-26 20:34:16.886 23111 23111 F DEBUG   :       #02 pc 000000000001644e  /apex/com.android.art/lib64/libbase.so (android::base::SetAborter(std::__1::function<void (char const*)>&&)::$_0::__invoke(char const*)+62) (BuildId: efb6c8a586d28bf0ef052c89e0e94a5e)
+11-26 20:34:16.886 23111 23111 F DEBUG   :       #03 pc 000000000001592e  /apex/com.android.art/lib64/libbase.so (android::base::LogMessage::~LogMessage()+526) (BuildId: efb6c8a586d28bf0ef052c89e0e94a5e)
+11-26 20:34:16.886 23111 23111 F DEBUG   :       #04 pc 000000000068da96  /apex/com.android.art/lib64/libart.so (art::JavaVMExt::JniAbort(char const*, char const*)+2854) (BuildId: f90b9fbca7eacfd0863fa088789a8d2c)
+11-26 20:34:16.886 23111 23111 F DEBUG   :       #05 pc 000000000068db06  /apex/com.android.art/lib64/libart.so (art::JavaVMExt::JniAbortV(char const*, char const*, __va_list_tag*)+86) (BuildId: f90b9fbca7eacfd0863fa088789a8d2c)
+11-26 20:34:16.886 23111 23111 F DEBUG   :       #06 pc 0000000000680928  /apex/com.android.art/lib64/libart.so (art::(anonymous namespace)::ScopedCheck::AbortF(char const*, ...) (.__uniq.99033978352804627313491551960229047428)+168) (BuildId: f90b9fbca7eacfd0863fa088789a8d2c)
+11-26 20:34:16.886 23111 23111 F DEBUG   :       #07 pc 000000000067e80b  /apex/com.android.art/lib64/libart.so (art::(anonymous namespace)::ScopedCheck::CheckPossibleHeapValue(art::ScopedObjectAccess&, char, art::(anonymous namespace)::JniValueType) (.__uniq.99033978352804627313491551960229047428)+1147) (BuildId: f90b9fbca7eacfd0863fa088789a8d2c)
+11-26 20:34:16.886 23111 23111 F DEBUG   :       #08 pc 000000000067dac8  /apex/com.android.art/lib64/libart.so (art::(anonymous namespace)::ScopedCheck::Check(art::ScopedObjectAccess&, bool, char const*, art::(anonymous namespace)::JniValueType*) (.__uniq.99033978352804627313491551960229047428)+968) (BuildId: f90b9fbca7eacfd0863fa088789a8d2c)
+11-26 20:34:16.886 23111 23111 F DEBUG   :       #09 pc 00000000006810a6  /apex/com.android.art/lib64/libart.so (art::(anonymous namespace)::CheckJNI::NewRef(char const*, _JNIEnv*, _jobject*, art::IndirectRefKind) (.__uniq.99033978352804627313491551960229047428)+614) (BuildId: f90b9fbca7eacfd0863fa088789a8d2c)
+11-26 20:34:16.886 23111 23111 F DEBUG   :       #10 pc 0000000000fecee4  /system/lib64/libspatial.foundation.so (spatial::platform::JniHelper::initJniEnviroment(void*, void*)+68) (BuildId: 0813cdc1fc508f54746d3d13028647aeccd8c040)
+11-26 20:34:16.886 23111 23111 F DEBUG   :       #11 pc 0000000000ad25c7  /system/lib64/libspatial_client.so (BuildId: 79408636bee7fffe0de3e992c2ef4cc4a4f74feb)
+11-26 20:34:16.886 23111 23111 F DEBUG   :       #12 pc 000000000060cc29  /system/lib64/libspatial_client.so (BuildId: 79408636bee7fffe0de3e992c2ef4cc4a4f74feb)
+11-26 20:34:16.886 23111 23111 F DEBUG   :       #13 pc 000000000043d093  /system/lib64/libhwui.so (android::SpatialSession::createAndInitSpatialInstance(char const*, _JNIEnv*, _jobject*)+259) (BuildId: 302e764c164c91c9133a980d0ba4cec0)
+11-26 20:34:16.886 23111 23111 F DEBUG   :       #14 pc 000000000043bff4  /system/lib64/libhwui.so (android::SpatialApplication::createAndInitSpatialInstance()+548) (BuildId: 302e764c164c91c9133a980d0ba4cec0)
+11-26 20:34:16.886 23111 23111 F DEBUG   :       #15 pc 0000000000313d9a  /system/lib64/libhwui.so (void* std::__1::__thread_proxy[abi:nn200000]<std::__1::tuple<std::__1::unique_ptr<std::__1::__thread_struct, std::__1::default_delete<std::__1::__thread_struct>>, android::uirenderer::renderthread::RenderThreadExt<android::uirenderer::renderthread::RenderThread>::initializeSpatialSupport()::'lambda'()::operator()() const::'lambda'()>>(void*)+362) (BuildId: 302e764c164c91c9133a980d0ba4cec0)
+11-26 20:34:16.886 23111 23111 F DEBUG   :       #16 pc 000000000007ed7f  /apex/com.android.runtime/lib64/bionic/libc.so (__pthread_start(void*)+63) (BuildId: 438bd00e9febca6f555631c7c5febc24)
+11-26 20:34:16.886 23111 23111 F DEBUG   :       #17 pc 00000000000718dd  /apex/com.android.runtime/lib64/bionic/libc.so (__start_thread+61) (BuildId: 438bd00e9febca6f555631c7c5febc24)

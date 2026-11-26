@@ -1,0 +1,116 @@
+{
+  "tool_name": "capture.camera.batch",
+  "tool_status": "SUCCESS",
+  "summary": "Camera plan completed.",
+  "data": {
+    "success": true,
+    "workerPid": 38936,
+    "streamPid": 45820,
+    "pose": {
+      "position": [
+        0.257115,
+        0,
+        -0.306418
+      ],
+      "rotation": [
+        0.9396927112094517,
+        0,
+        -0.342019894888923,
+        0
+      ]
+    },
+    "originalPose": {
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "rotation": [
+        1,
+        0,
+        0,
+        0
+      ]
+    },
+    "injected": true,
+    "optics": {
+      "id": "emulator-104x71.5-spatial-full-v2",
+      "horizontalFovDegrees": 104,
+      "verticalFovDegrees": 71.5,
+      "viewportLayout": "full",
+      "viewportRotation": "none",
+      "source": "device-profile",
+      "deviceType": "emulator"
+    },
+    "recording": false,
+    "corrections": 0,
+    "results": [
+      {
+        "kind": "in-place",
+        "before": {
+          "position": [
+            0,
+            0,
+            0
+          ],
+          "rotation": [
+            1,
+            0,
+            0,
+            0
+          ]
+        },
+        "pose": {
+          "position": [
+            0,
+            0,
+            0
+          ],
+          "rotation": [
+            0.9396927112094517,
+            0,
+            -0.342019894888923,
+            0
+          ]
+        },
+        "durationMs": 606
+      },
+      {
+        "kind": "move",
+        "before": {
+          "position": [
+            0,
+            0,
+            0
+          ],
+          "rotation": [
+            0.9396927112094517,
+            0,
+            -0.342019894888923,
+            0
+          ]
+        },
+        "pose": {
+          "position": [
+            0.257115,
+            0,
+            -0.306418
+          ],
+          "rotation": [
+            0.9396927112094517,
+            0,
+            -0.342019894888923,
+            0
+          ]
+        },
+        "durationMs": 618
+      }
+    ]
+  },
+  "errors": [],
+  "resources": [],
+  "meta": {
+    "format": "json",
+    "truncated": false
+  }
+}

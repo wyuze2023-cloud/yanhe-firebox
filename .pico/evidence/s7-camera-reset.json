@@ -1,0 +1,33 @@
+{
+  "tool_name": "capture.camera.reset",
+  "tool_status": "SUCCESS",
+  "summary": "Original camera restored.",
+  "data": {
+    "success": true,
+    "restored": true,
+    "workerPid": 35148,
+    "injected": false,
+    "optics": {
+      "id": "emulator-104x71.5-spatial-full-v2",
+      "horizontalFovDegrees": 104,
+      "verticalFovDegrees": 71.5,
+      "viewportLayout": "full",
+      "viewportRotation": "none",
+      "source": "device-profile",
+      "deviceType": "emulator"
+    },
+    "recording": false,
+    "corrections": 0,
+    "cleanup": {
+      "restored": true,
+      "disabled": true,
+      "inputSource": "emulator-pose-stream"
+    }
+  },
+  "errors": [],
+  "resources": [],
+  "meta": {
+    "format": "json",
+    "truncated": false
+  }
+}

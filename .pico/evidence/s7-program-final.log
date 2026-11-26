@@ -1,0 +1,5 @@
+11-26 06:26:16.832  8860  8860 I YanheProgram: volume start duration=12
+11-26 06:26:17.608  8860  8860 I YanheProgram: volume launch id=1 at=1 shape=Sphere palette=Gold position=Left seed=238
+11-26 06:26:21.607  8860  8860 I YanheProgram: volume launch id=2 at=5 shape=Ring palette=Blue position=Center seed=617
+11-26 06:26:24.607  8860  8860 I YanheProgram: volume launch id=3 at=8 shape=Heart palette=Gold position=Right seed=937
+11-26 06:26:28.624  8860  8860 I YanheProgram: volume complete duration=12

@@ -1,0 +1,38 @@
+{
+  "tool_name": "accessibility.project-audit",
+  "tool_status": "SUCCESS",
+  "summary": "Project A11Y audit found 0 error(s), 0 warning(s), and 0 info finding(s).",
+  "data": {
+    "projectRoot": "E:\\VR竞赛",
+    "passed": true,
+    "requiresRuntimeAudit": true,
+    "inventory": {
+      "candidateCount": 3,
+      "attachments": 2,
+      "entities": 1,
+      "unresolvedCount": 0,
+      "unresolvedLabels": 0,
+      "unsupportedFileCount": 0
+    },
+    "coverage": {
+      "candidates": 3,
+      "contracted": 3,
+      "completedByContract": 0,
+      "excluded": 0,
+      "required": 3,
+      "unresolved": 0
+    },
+    "counts": {
+      "error": 0,
+      "warning": 0,
+      "info": 0
+    },
+    "findings": []
+  },
+  "errors": [],
+  "resources": [],
+  "meta": {
+    "format": "json",
+    "truncated": false
+  }
+}

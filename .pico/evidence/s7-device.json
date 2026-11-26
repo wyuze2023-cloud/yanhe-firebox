@@ -1,0 +1,11 @@
+{
+  "devices": [
+    {
+      "id": "emulator-5554",
+      "state": "device",
+      "details": {},
+      "name": "emulator",
+      "type": "emulator"
+    }
+  ]
+}

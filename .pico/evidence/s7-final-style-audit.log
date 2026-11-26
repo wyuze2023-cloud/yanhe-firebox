@@ -1,0 +1,27 @@
+==> spatial-ui-design-style verifier
+    paths: app
+    design colors: none declared (--no-design-colors)
+
+-- R1 PicoTheme wrapping
+-- R1b native ColorScheme preservation and custom colors
+[info] R1b skipped: caller declared no authoritative design colors
+-- R2 built-in design preference (soft check)
+-- R3 hover effect
+-- R4 window-root background
+-- R4b view-level material shape
+-- R5 theme-role routing
+-- R5b explicit Text typography ceiling
+-- R6 indication & optional haptics
+-- R7 library-private token imports
+-- R8 migrated SpatialUI checklist heuristics
+[info] R8 remember boolean UI state; use rememberSaveable for popup/dialog/menu/subwindow visibility :: app/src/main/java/app/yanhe/fireworks/content/FireworkStage.kt:77:    var closing by remember { mutableStateOf(false) }
+[info] R8 remember boolean UI state; use rememberSaveable for popup/dialog/menu/subwindow visibility :: app/src/main/java/app/yanhe/fireworks/Main.kt:50:            var opening by remember { mutableStateOf(false) }
+[info] R8 remember boolean UI state; use rememberSaveable for popup/dialog/menu/subwindow visibility :: app/src/main/java/app/yanhe/fireworks/Main.kt:51:            var showError by remember { mutableStateOf(false) }
+[info] R8 large directional padding detected; confirm this is not manual TabBar/Toolbar avoidance :: app/src/main/java/app/yanhe/fireworks/content/FireworkVolume.kt:102:            modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 20.dp)
+-- R10 content surface discipline
+[info] R10 design-surface trace skipped: no --design-spec supplied
+
+==> spatial-ui-design-style verifier summary
+    errors:   0
+    warnings: 0
+    result:   PASS

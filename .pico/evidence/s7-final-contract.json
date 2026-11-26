@@ -1,0 +1,107 @@
+{
+  "tool_name": "accessibility.contract.init",
+  "tool_status": "SUCCESS",
+  "summary": "Created the Spatial Contract from SDK declarations.",
+  "data": {
+    "contractPath": "E:\\VR竞赛\\.pico\\accessibility\\contract.json",
+    "contract": {
+      "contractVersion": 1,
+      "packageName": "app.yanhe.fireworks",
+      "components": [
+        {
+          "contractId": "entity:ba12c8b635e6a62e",
+          "semanticAnchor": "ba12c8b635e6a62e",
+          "kind": "entity",
+          "source": {
+            "file": "app/src/main/java/app/yanhe/fireworks/content/FireworkStage.kt",
+            "line": 89,
+            "endLine": 89,
+            "symbol": "FireworkStage"
+          },
+          "semanticId": "scene.firework_field",
+          "label": "烟花场地",
+          "runtimeSelector": {
+            "semanticId": "scene.firework_field"
+          },
+          "stateSources": [
+            "value"
+          ],
+          "actions": [],
+          "binding": {
+            "kind": "spatial",
+            "ownerExpression": "scene.field",
+            "sdkComponentDeclaration": true,
+            "sdkActionRegistration": true
+          }
+        },
+        {
+          "contractId": "attachment:af8bf9c81b283259",
+          "semanticAnchor": "af8bf9c81b283259",
+          "kind": "attachment",
+          "source": {
+            "file": "app/src/main/java/app/yanhe/fireworks/content/FireworkStage.kt",
+            "line": 95,
+            "endLine": 95,
+            "symbol": "FireworkStage"
+          },
+          "semanticId": "scene.stage_controls",
+          "label": "放映控制",
+          "runtimeSelector": {
+            "semanticId": "scene.stage_controls"
+          },
+          "stateSources": [
+            "value"
+          ],
+          "actions": [],
+          "binding": {
+            "kind": "spatial",
+            "ownerExpression": "panel",
+            "sdkComponentDeclaration": true,
+            "sdkActionRegistration": true
+          }
+        },
+        {
+          "contractId": "attachment:24b208d4970cc8b4",
+          "semanticAnchor": "24b208d4970cc8b4",
+          "kind": "attachment",
+          "source": {
+            "file": "app/src/main/java/app/yanhe/fireworks/content/FireworkVolume.kt",
+            "line": 182,
+            "endLine": 182,
+            "symbol": "FireworkScene"
+          },
+          "semanticId": "scene.volume_field",
+          "label": "桌面烟花场地",
+          "runtimeSelector": {
+            "semanticId": "scene.volume_field"
+          },
+          "stateSources": [
+            "value"
+          ],
+          "actions": [],
+          "binding": {
+            "kind": "spatial",
+            "ownerExpression": "scene.field.entity",
+            "sdkComponentDeclaration": true,
+            "sdkActionRegistration": true
+          }
+        }
+      ],
+      "unresolved": []
+    },
+    "inventory": {
+      "candidateCount": 3,
+      "attachments": 2,
+      "entities": 1,
+      "unresolvedCount": 0,
+      "unresolvedLabels": 0,
+      "unsupportedFileCount": 0
+    }
+  },
+  "errors": [],
+  "resources": [],
+  "meta": {
+    "format": "json",
+    "truncated": false
+  }
+}

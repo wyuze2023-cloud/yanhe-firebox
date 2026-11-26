@@ -1,0 +1,42 @@
+{
+  "milestone": "S9",
+  "date": "2026-11-26",
+  "device": "PICO Emulator 6.2.1 emulator-5554",
+  "target": "PICO Space, no hardware available",
+  "apk": "app/build/outputs/apk/debug/app-debug.apk",
+  "apk_sha256": "5B81A803819B3C1F84E4D4B2DCAF664D8D3A0DF5AACA68DE6BB3EB667823F0EB",
+  "rules": {
+    "shots": "1–6",
+    "min_interval_seconds": 3,
+    "duration_seconds": "12–60",
+    "new_shot": "last shot + 3 seconds, inherits shape, palette and position, new seed"
+  },
+  "verification": [
+    "Build and four unit tests passed",
+    "ProgramStoreTest four instrumented tests passed, including v1 migration and variable shot counts",
+    "Four-shot export matched saved fields",
+    "Four-shot restart recovery passed",
+    "Volume and Stage playback completed at 1, 5, 8, 11 seconds over 14 seconds with matching fields",
+    "Runtime accessibility audits passed for both scenarios",
+    "Six-shot limit disabled add, duration 20 seconds",
+    "Deletion to one disabled delete, duration 12 seconds, restart recovered",
+    "Restored four-shot test program after boundary checks",
+    "Style and project audits 0 errors and 0 warnings",
+    "git diff --check passed"
+  ],
+  "evidence": [
+    "s9-build-final.log",
+    "s9-instrumentation-final.log",
+    "s9-style-audit.log",
+    "s9-project-audit.json",
+    "s9-playback.log",
+    "s9-exported-program.txt",
+    "s9-editor.png"
+  ],
+  "limitations": [
+    "PICO Space hardware, frame performance and power-loss recovery remain unverified",
+    "Crash buffer contains an earlier 20:34 test-process SIGABRT due to x86_64 loading an ARM64 Spatial runtime, no later crash entries observed",
+    "Full instrumentation suite remains affected by emulator runtime ABI mismatch; ProgramStoreTest passed separately",
+    "Stage framing and visual polish remain pending"
+  ]
+}

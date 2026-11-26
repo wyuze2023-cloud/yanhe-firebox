@@ -1,0 +1,22 @@
+{
+  "tool_name": "capture.record.stop",
+  "tool_status": "SUCCESS",
+  "summary": "Camera recording saved to E:\\VR竞赛\\.pico\\evidence\\s7-volume-program-final.mp4",
+  "data": {
+    "success": true,
+    "requestedDurationSec": 24,
+    "actualDurationSec": 23.273,
+    "outPath": "E:\\VR竞赛\\.pico\\evidence\\s7-volume-program-final.mp4",
+    "recordingSource": "android-screenrecord",
+    "videoFrameCount": 502,
+    "effectiveFrameRate": 21.571,
+    "emulatorVsyncAdjust": "false",
+    "session": "C:\\Users\\W\\.pico\\cli\\camera-evidence\\s7-volume-final"
+  },
+  "errors": [],
+  "resources": [],
+  "meta": {
+    "format": "json",
+    "truncated": false
+  }
+}

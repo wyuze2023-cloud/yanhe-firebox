@@ -1,0 +1,60 @@
+{
+  "tool_name": "capture.record.start",
+  "tool_status": "SUCCESS",
+  "summary": "Camera recording started for session s7-volume-paused.",
+  "data": {
+    "session": "C:\\Users\\W\\.pico\\cli\\camera-evidence\\s7-volume-paused",
+    "success": true,
+    "workerPid": 35148,
+    "streamPid": 26388,
+    "pose": {
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "rotation": [
+        1,
+        0,
+        0,
+        0
+      ]
+    },
+    "originalPose": {
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "rotation": [
+        1,
+        0,
+        0,
+        0
+      ]
+    },
+    "injected": true,
+    "optics": {
+      "id": "emulator-104x71.5-spatial-full-v2",
+      "horizontalFovDegrees": 104,
+      "verticalFovDegrees": 71.5,
+      "viewportLayout": "full",
+      "viewportRotation": "none",
+      "source": "device-profile",
+      "deviceType": "emulator"
+    },
+    "recording": true,
+    "corrections": 0,
+    "status": "recording",
+    "outPath": "E:\\VR竞赛\\.pico\\evidence\\s7-volume-pause-resume.mp4",
+    "recordingId": "af6d06b5-2107-49b1-bb00-f90d703411f0",
+    "resultPath": "C:\\Users\\W\\.pico\\cli\\camera-recordings\\af6d06b5-2107-49b1-bb00-f90d703411f0.json",
+    "processId": 35148
+  },
+  "errors": [],
+  "resources": [],
+  "meta": {
+    "format": "json",
+    "truncated": false
+  }
+}

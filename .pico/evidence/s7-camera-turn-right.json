@@ -1,0 +1,17 @@
+{
+  "tool_name": "capture.camera.batch",
+  "tool_status": "FAILED",
+  "summary": "[\n  {\n    \"code\": \"unrecognized_keys\",\n    \"keys\": [\n      \"relative\"\n    ],\n    \"path\": [\n      \"steps\",\n      0\n    ],\n    \"message\": \"Unrecognized key(s) in object: 'relative'\"\n  }\n]",
+  "data": null,
+  "errors": [
+    {
+      "code": "COMMAND_FAILED",
+      "message": "[\n  {\n    \"code\": \"unrecognized_keys\",\n    \"keys\": [\n      \"relative\"\n    ],\n    \"path\": [\n      \"steps\",\n      0\n    ],\n    \"message\": \"Unrecognized key(s) in object: 'relative'\"\n  }\n]"
+    }
+  ],
+  "resources": [],
+  "meta": {
+    "format": "json",
+    "truncated": false
+  }
+}

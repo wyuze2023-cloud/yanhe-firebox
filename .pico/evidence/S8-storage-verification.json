@@ -1,0 +1,48 @@
+{
+  "milestone": "S8 versioned local program storage",
+  "date": "2026-11-26",
+  "target": "emulator-5554 PICO Emulator 6.2.1",
+  "apk": "app/build/outputs/apk/debug/app-debug.apk",
+  "sha256": "17e2709eb18f19f34b5d0d7884451df8db99132580e9c5cce536b56364dddee6",
+  "storage": "Android AtomicFile, version 1 JSON, asynchronous serialized coalescing writer, app-private files/program.json",
+  "checks": {
+    "initial_default_saved": true,
+    "restart_recovers_all_edited_fields": true,
+    "volume_and_stage_play_restored_program": true,
+    "corrupt_input_prompt_and_retry": true,
+    "write_failure_prompt_and_retry": true,
+    "unit_tests": 3,
+    "instrumentation_tests_reported": 4,
+    "instrumentation_failures_reported": 0,
+    "style_errors": 0,
+    "project_audit_errors": 0,
+    "volume_audit_errors": 0,
+    "stage_audit_errors": 0
+  },
+  "instrumentation_caveat": "During the instrumentation run, test process app.yanhe.fireworks.test hit SIGABRT because its x86_64 process could not load the arm64 Spatial runtime library. Gradle nevertheless reported four tests passed. App process separately launched and playback verified. See s8-crash-buffer-final.log.",
+  "read_failure_behavior": "Original file remains until user edits or chooses save current program. Retry read reloads file.",
+  "evidence": [
+    "s8-build-tests.log",
+    "s8-instrumentation.log",
+    "s8-restored-editor.json",
+    "s8-read-failure.json",
+    "s8-read-retry.json",
+    "s8-save-failure.json",
+    "s8-save-retry.json",
+    "s8-save-failure.png",
+    "s8-volume-playback.log",
+    "s8-stage-playback.log",
+    "s8-style-audit.log",
+    "s8-project-audit.json",
+    "s8-volume-runtime-audit.json",
+    "s8-stage-runtime-audit.json",
+    "s8-crash-buffer-final.log"
+  ],
+  "pending": [
+    "real power-loss test",
+    "PICO Space hardware compatibility, input and performance",
+    "system exit regression",
+    "program export and variable shot count",
+    "visual polish"
+  ]
+}
