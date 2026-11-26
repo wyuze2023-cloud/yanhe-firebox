@@ -1,7 +1,5 @@
 package app.yanhe.fireworks.content
 
-import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import android.util.Log
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.tween
@@ -24,7 +22,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -32,12 +29,13 @@ import androidx.compose.ui.unit.dp
 import app.yanhe.fireworks.R
 import com.pico.spatial.core.ecs.AccessibilityComponent
 import com.pico.spatial.core.ecs.Entity
+import com.pico.spatial.core.ecs.DrawOrderGroup
+import com.pico.spatial.core.ecs.DrawOrderGroupComponent
 import com.pico.spatial.core.ecs.ModelComponent
 import com.pico.spatial.core.ecs.TransformComponent
 import com.pico.spatial.core.ecs.resource.BlendingMode
 import com.pico.spatial.core.ecs.resource.MeshResource
 import com.pico.spatial.core.ecs.resource.MaterialCullingMode
-import com.pico.spatial.core.ecs.resource.TextureResource
 import com.pico.spatial.core.ecs.resource.UnlitMaterial
 import com.pico.spatial.core.math.Color4
 import com.pico.spatial.core.math.Vector3
@@ -68,7 +66,6 @@ internal fun FireworkStage(
 ) {
     val navigator = LocalSpatialNavigator.current
     val scope = rememberCoroutineScope()
-    val assets = LocalContext.current.assets
     val scene = remember { StageScene() }
     val playback = remember { ProgramPlayback() }
     var expansion by remember { mutableFloatStateOf(0f) }
@@ -78,9 +75,9 @@ internal fun FireworkStage(
 
     SpatialView(
         initial = { content, attachments ->
-            scene.initialize(assets.open("firework_glow.png").use { BitmapFactory.decodeStream(it) })
+            scene.initialize()
             scene.field.components[ProgramRenderer::class.java] =
-                ProgramRenderer(scene.field, playback, "stage").also { scene.programRenderer = it }
+                ProgramRenderer(scene.field, playback, "stage", scene.drawOrderGroup).also { scene.programRenderer = it }
             content.addEntity(scene.root)
             scene.field.components[AccessibilityComponent::class.java] =
                 AccessibilityComponent(label = "烟花场地", value = "桌面比例").apply {
@@ -196,20 +193,19 @@ internal fun FireworkStage(
 }
 
 private class StageScene {
+    val drawOrderGroup = DrawOrderGroup.create()
     lateinit var root: Entity
         private set
     private val deck = FireworkField()
     val field: Entity get() = deck.entity
     var programRenderer: ProgramRenderer? = null
-    private lateinit var glow: TextureResource
     private lateinit var backdrop: UnlitMaterial
     private lateinit var sky: MeshResource
-    private var emitter: Entity? = null
+    private var burst: BurstFirework? = null
     private var playedRequest = 0
     private var appliedExpansion = -1f
 
-    fun initialize(bitmap: Bitmap) {
-        glow = TextureResource.create(bitmap).apply { toGlobal() }
+    fun initialize() {
         root = Entity().apply { setName("firework_stage_root") }
         deck.initialize()
         field.apply {
@@ -217,6 +213,8 @@ private class StageScene {
             components[TransformComponent::class.java]?.position = Vector3(0f, 0.92f, -2.8f)
         }
         check(root.addChild(field))
+        field.components[BurstFirework::class.java] =
+            BurstFirework(field, drawOrderGroup).also { burst = it }
 
         backdrop = UnlitMaterial.create(BlendingMode.TRANSPARENT).apply {
             setBaseColor(Color4(0.015f, 0.028f, 0.067f, 1f))
@@ -225,7 +223,9 @@ private class StageScene {
             setOpacity(0f)
         }
         sky = MeshResource.createSphere(12f)
-        attachModel(root, sky, Vector3(0f, 1.5f, 0f), backdrop)
+        attachModel(root, sky, Vector3(0f, 1.5f, 0f), backdrop).apply {
+            components[DrawOrderGroupComponent::class.java] = DrawOrderGroupComponent(drawOrderGroup, 0)
+        }
         update(0f, 0)
     }
 
@@ -239,8 +239,7 @@ private class StageScene {
                 "场地展开 ${(expansion * 100f).roundToInt()}%"
         }
         if (burstRequest != playedRequest) {
-            emitter?.destroy()
-            emitter = createEmitter(glow).also { check(field.addChild(it)) }
+            burst?.play()
             playedRequest = burstRequest
             Log.i(LogTag, "Stage burst $burstRequest")
         }
@@ -248,16 +247,15 @@ private class StageScene {
 
     fun close() {
         programRenderer?.close()
+        burst?.close()
         deck.close()
         if (::root.isInitialized && root.valid) root.destroy()
         if (::sky.isInitialized) sky.close()
         if (::backdrop.isInitialized) backdrop.close()
-        if (::glow.isInitialized) glow.close()
     }
 
     fun clearBurst() {
-        emitter?.destroy()
-        emitter = null
+        burst?.stop()
     }
 }
 
@@ -299,10 +297,11 @@ internal class FireworkField : AutoCloseable {
 
 }
 
-private fun attachModel(parent: Entity, mesh: MeshResource, position: Vector3, material: UnlitMaterial) {
+private fun attachModel(parent: Entity, mesh: MeshResource, position: Vector3, material: UnlitMaterial): Entity {
     val entity = Entity().apply {
         components[TransformComponent::class.java]?.position = position
         components[ModelComponent::class.java] = ModelComponent(mesh, material)
     }
     check(parent.addChild(entity))
+    return entity
 }

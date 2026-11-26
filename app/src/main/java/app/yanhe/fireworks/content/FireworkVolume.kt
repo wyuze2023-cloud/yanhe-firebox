@@ -3,7 +3,6 @@ package app.yanhe.fireworks.content
 import com.pico.spatial.core.ecs.AccessibilityComponent
 import com.pico.spatial.ui.foundation.content.setAccessibilityActions
 import android.content.pm.ApplicationInfo
-import android.graphics.BitmapFactory
 import android.os.Trace
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -28,22 +27,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.yanhe.fireworks.R
 import com.pico.spatial.core.ecs.Entity
-import com.pico.spatial.core.ecs.ParticleComponent
 import com.pico.spatial.core.ecs.TransformComponent
-import com.pico.spatial.core.ecs.particle.ParticleBlendingMode
-import com.pico.spatial.core.ecs.particle.ParticleColorGradient
-import com.pico.spatial.core.ecs.particle.ParticleColorMode
-import com.pico.spatial.core.ecs.particle.ParticleColorType
-import com.pico.spatial.core.ecs.particle.ParticleEmitterShape
-import com.pico.spatial.core.ecs.particle.ParticleEmitterShapeType
-import com.pico.spatial.core.ecs.particle.ParticleFloatProperty
-import com.pico.spatial.core.ecs.particle.ParticleFloatVaryingProperty
-import com.pico.spatial.core.ecs.particle.ParticleIntVaryingProperty
-import com.pico.spatial.core.ecs.particle.ParticleMaterialType
-import com.pico.spatial.core.ecs.particle.ParticleSpace
-import com.pico.spatial.core.ecs.particle.ParticleVaryingPropertyType
-import com.pico.spatial.core.ecs.resource.TextureResource
-import com.pico.spatial.core.math.Color4
 import com.pico.spatial.core.math.Vector3
 import com.pico.spatial.ui.design.Button
 import com.pico.spatial.ui.design.Text
@@ -52,8 +36,6 @@ import com.pico.spatial.ui.foundation.material.backgroundMaterial
 import com.pico.spatial.ui.foundation.content.SpatialView
 import com.pico.spatial.ui.foundation.dsl.registerSystem
 import com.pico.spatial.ui.foundation.dsl.unregisterSystem
-
-private const val SparkCount = 180
 
 private enum class VolumeMode {
     Burst,
@@ -66,8 +48,7 @@ private enum class VolumeMode {
 
 private class VolumeScene {
     lateinit var owner: Entity
-    lateinit var glow: TextureResource
-    var emitter: Entity? = null
+    var burst: BurstFirework? = null
     var pointRing: PointRing? = null
     var continuousFirework: ContinuousFirework? = null
     val field = FireworkField()
@@ -75,12 +56,12 @@ private class VolumeScene {
     var playedRequest = 0
 
     fun dispose() {
+        burst?.close()
         programRenderer?.close()
         field.close()
         continuousFirework?.close()
         pointRing?.close()
         if (::owner.isInitialized && owner.valid) owner.destroy()
-        if (::glow.isInitialized) glow.close()
     }
 }
 
@@ -157,16 +138,19 @@ internal fun FireworkVolume(
 @Composable
 private fun FireworkScene(burstRequest: Int, mode: VolumeMode, playback: ProgramPlayback, paused: Boolean) {
     val scene = remember { VolumeScene() }
-    val assets = LocalContext.current.assets
     val animated = !paused && (mode == VolumeMode.Continuous || mode == VolumeMode.Benchmark)
     val showProgram = !paused && mode == VolumeMode.Program
     SpatialView(
         modifier = Modifier.fillMaxSize(),
         initial = { content, _ ->
-            val bitmap = assets.open("firework_glow.png").use { BitmapFactory.decodeStream(it) }
-            scene.glow = TextureResource.create(bitmap).apply { toGlobal() }
             scene.owner = Entity().apply { setName("firework-volume-root") }
             content.addEntity(scene.owner)
+            val burstRoot = Entity().apply {
+                components[TransformComponent::class.java]?.scaleVector = Vector3(0.8f, 0.8f, 0.8f)
+            }
+            check(scene.owner.addChild(burstRoot))
+            burstRoot.components[BurstFirework::class.java] =
+                BurstFirework(burstRoot).also { scene.burst = it }
             scene.field.initialize()
             scene.field.entity.apply {
                 setName("firework-volume-field")
@@ -190,8 +174,7 @@ private fun FireworkScene(burstRequest: Int, mode: VolumeMode, playback: Program
                 return@SpatialView
             }
             if (mode != VolumeMode.Burst) {
-                scene.emitter?.destroy()
-                scene.emitter = null
+                scene.burst?.stop()
             }
             if (!animated) scene.continuousFirework?.stop()
             when (mode) {
@@ -216,8 +199,7 @@ private fun FireworkScene(burstRequest: Int, mode: VolumeMode, playback: Program
                     if (burstRequest != scene.playedRequest) {
                         Trace.beginSection("Yanhe: attach 3D burst")
                         try {
-                            scene.emitter?.destroy()
-                            scene.emitter = createEmitter(scene.glow).also { scene.owner.addChild(it) }
+                            scene.burst?.play()
                             scene.playedRequest = burstRequest
                         } finally {
                             Trace.endSection()
@@ -230,7 +212,7 @@ private fun FireworkScene(burstRequest: Int, mode: VolumeMode, playback: Program
     DisposableEffect(scene) {
         onDispose { scene.dispose() }
     }
-    ProgramPlaybackEffect(enabled = showProgram)
+    ProgramPlaybackEffect(enabled = !paused && (showProgram || mode == VolumeMode.Burst))
     if (showProgram) {
         DisposableEffect(scene) {
             onDispose {
@@ -244,55 +226,5 @@ private fun FireworkScene(burstRequest: Int, mode: VolumeMode, playback: Program
             registerSystem<ContinuousFireworkSystem>()
             onDispose { unregisterSystem<ContinuousFireworkSystem>() }
         }
-    }
-}
-
-internal fun createEmitter(glow: TextureResource): Entity = Entity().apply {
-    setName("firework-burst")
-    components[TransformComponent::class.java] = TransformComponent().apply {
-        // A little above the SpatialView center leaves room for the sparks to fall.
-        position = Vector3(0f, 0.08f, 0f)
-    }
-    components[ParticleComponent::class.java] = ParticleComponent().apply {
-        isLoop = false
-        isMainSimulationEnabled = true
-        isSubSimulationEnabled = false
-        emitterShape = ParticleEmitterShape(
-            type = ParticleEmitterShapeType.SPHERE,
-            size = Vector3(0.016f, 0.016f, 0.016f),
-        )
-        birthRateFull = ParticleFloatVaryingProperty(value = 0f)
-        emissionDuration = ParticleFloatProperty(value = 1f)
-        mainBurstCount = ParticleIntVaryingProperty(value = SparkCount)
-        mainBurstStartTime = 0.55f
-        mainBurstTime = -1f
-        mainBurstCycles = 1
-        mainBurstProbability = 1f
-
-        mainSimulation.apply {
-            isVisible = true
-            maxParticleCount = SparkCount
-            simulationSpace = ParticleSpace.LOCAL
-            startSize = ParticleFloatVaryingProperty(ParticleVaryingPropertyType.RANDOM, 0.019f, 0.034f)
-            startSpeed = ParticleFloatVaryingProperty(ParticleVaryingPropertyType.RANDOM, 0.23f, 0.34f)
-            lifetime = ParticleFloatVaryingProperty(ParticleVaryingPropertyType.RANDOM, 1.15f, 1.65f)
-            emitSpreadingAngle = 0f
-            isMotionEnabled = true
-            acceleration = Vector3(0f, -0.18f, 0f)
-            drag = ParticleFloatVaryingProperty(value = 0.85f)
-            isColorGradientEnabled = true
-            colorGradient = ParticleColorGradient(
-                colorType = ParticleColorType.LINEAR,
-                startColor = Color4(1f, 0.84f, 0.45f, 1f),
-                endColor = Color4(0.95f, 0.17f, 0.015f, 0f),
-            )
-            material.apply {
-                materialType = ParticleMaterialType.DEFAULT_UNLIT
-                blendingMode = ParticleBlendingMode.ADDITIVE
-                colorMode = ParticleColorMode.COLOR
-                baseColorMap = glow
-            }
-        }
-        isEmitting = true
     }
 }

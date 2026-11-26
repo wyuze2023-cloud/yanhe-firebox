@@ -16,6 +16,7 @@ import androidx.compose.ui.unit.dp
 import app.yanhe.fireworks.R
 import com.pico.spatial.core.ecs.Component
 import com.pico.spatial.core.ecs.Entity
+import com.pico.spatial.core.ecs.DrawOrderGroup
 import com.pico.spatial.core.ecs.EntityQueryCondition
 import com.pico.spatial.core.ecs.SceneUpdateContext
 import com.pico.spatial.core.ecs.System
@@ -64,18 +65,48 @@ internal class ProgramPlayback {
 
 internal class ProgramPlaybackSystem : System() {
     private val condition = EntityQueryCondition.hasComponent(ProgramRenderer::class.java)
+    private val burstCondition = EntityQueryCondition.hasComponent(BurstFirework::class.java)
 
     override fun update(context: SceneUpdateContext) {
         for (entity in context.scene.queryEntity(condition)) {
             entity.components[ProgramRenderer::class.java]?.advance(context.deltaTime)
         }
+        for (entity in context.scene.queryEntity(burstCondition)) {
+            entity.components[BurstFirework::class.java]?.advance(context.deltaTime)
+        }
     }
+}
+
+internal class BurstFirework(owner: Entity, drawOrderGroup: DrawOrderGroup? = null) : Component(), AutoCloseable {
+    // The manual launch keeps its existing centered, warm spherical shell.
+    private val shot = ProgramShot(0, 0, BurstShape.Sphere, ShotPalette.Gold, LaunchPosition.Center, 238)
+    private val mesh = AnimatedFireworkMesh(owner, 800, shot, drawOrderGroup).apply { setVisible(false) }
+    private var age = 2.88f
+
+    fun play() {
+        age = 0f
+        mesh.setVisible(mesh.update(age, 0))
+    }
+
+    fun stop() {
+        age = 2.88f
+        mesh.setVisible(false)
+    }
+
+    fun advance(deltaSeconds: Float) {
+        if (age >= 2.88f) return
+        age += deltaSeconds.coerceIn(0f, 0.1f)
+        if (age >= 2.88f || !mesh.update(age, 0)) stop()
+    }
+
+    override fun close() = mesh.close()
 }
 
 internal class ProgramRenderer(
     private val owner: Entity,
     private val playback: ProgramPlayback,
     private val surface: String,
+    private val drawOrderGroup: DrawOrderGroup? = null,
 ) : Component(), AutoCloseable {
     private var preparedRun: ProgramClock? = null
     private val meshes = mutableMapOf<Int, AnimatedFireworkMesh>()
@@ -88,7 +119,7 @@ internal class ProgramRenderer(
                 close()
                 if (run != null) {
                     for (shot in run.shots) {
-                        meshes[shot.id] = AnimatedFireworkMesh(owner, 800, shot).apply { setVisible(false) }
+                        meshes[shot.id] = AnimatedFireworkMesh(owner, 800, shot, drawOrderGroup).apply { setVisible(false) }
                     }
                     Log.i(Tag, "$surface start duration=${run.durationSeconds}")
                 }

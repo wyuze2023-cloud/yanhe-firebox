@@ -1,0 +1,62 @@
+{
+  "tool_name": "capture.record.stop",
+  "tool_status": "SUCCESS",
+  "summary": "Camera recording saved to E:\\VR竞赛\\.pico\\evidence\\s12-stage-full.mp4",
+  "data": {
+    "success": true,
+    "requestedDurationSec": 22,
+    "actualDurationSec": 20.785,
+    "outPath": "E:\\VR竞赛\\.pico\\evidence\\s12-stage-full.mp4",
+    "recordingSource": "android-screenrecord",
+    "videoFrameCount": 522,
+    "effectiveFrameRate": 25.114,
+    "emulatorVsyncAdjust": "false",
+    "workerPid": 3900,
+    "streamPid": 11180,
+    "pose": {
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "rotation": [
+        1,
+        0,
+        0,
+        0
+      ]
+    },
+    "originalPose": {
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "rotation": [
+        1,
+        0,
+        0,
+        0
+      ]
+    },
+    "injected": true,
+    "optics": {
+      "id": "emulator-104x71.5-spatial-full-v2",
+      "horizontalFovDegrees": 104,
+      "verticalFovDegrees": 71.5,
+      "viewportLayout": "full",
+      "viewportRotation": "none",
+      "source": "device-profile",
+      "deviceType": "emulator"
+    },
+    "recording": false,
+    "corrections": 0,
+    "session": "C:\\Users\\W\\.pico\\cli\\camera-evidence\\s12-stage-full"
+  },
+  "errors": [],
+  "resources": [],
+  "meta": {
+    "format": "json",
+    "truncated": false
+  }
+}

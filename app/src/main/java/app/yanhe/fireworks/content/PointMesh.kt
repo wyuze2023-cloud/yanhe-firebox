@@ -2,6 +2,8 @@ package app.yanhe.fireworks.content
 
 import com.pico.spatial.core.ecs.BoundingBox
 import com.pico.spatial.core.ecs.Entity
+import com.pico.spatial.core.ecs.DrawOrderGroup
+import com.pico.spatial.core.ecs.DrawOrderGroupComponent
 import com.pico.spatial.core.ecs.ModelComponent
 import com.pico.spatial.core.ecs.resource.BlendingMode
 import com.pico.spatial.core.ecs.resource.MaterialCullingMode
@@ -53,6 +55,7 @@ internal class PointMesh private constructor(
             name: String,
             pointCount: Int,
             bounds: BoundingBox,
+            drawOrderGroup: DrawOrderGroup? = null,
             writer: RawMeshBufferWriter,
         ): PointMesh {
             val fanCount = pointCount * FansPerPoint
@@ -92,10 +95,15 @@ internal class PointMesh private constructor(
                 setDepthWrite(false)
                 setOpacity(1f)
                 setBaseColor(Color4.WHITE)
+                setApplyToneMapping(false)
             }
             val entity = Entity().apply {
                 setName(name)
                 components[ModelComponent::class.java] = ModelComponent(mesh, material)
+                if (drawOrderGroup != null) {
+                    // SDK 6.2.8 / OS 6.2.1 emulator verified: sparks at 1 render above the backdrop at 0.
+                    components[DrawOrderGroupComponent::class.java] = DrawOrderGroupComponent(drawOrderGroup, 1)
+                }
             }
             return PointMesh(entity, mesh, material).also {
                 if (!parent.addChild(entity)) {
@@ -118,7 +126,7 @@ internal fun writeGlowPoint(
     alpha: Int,
 ) {
     // UBYTE4 RGBA mapped in the native little-endian byte order of Android arm64/x86_64.
-    val core = rgb or (alpha shl 24)
+    val core = rgb or (alpha.coerceIn(0, 255) shl 24)
     var facingOffset = point * PointStride
     var sideOffset = facingOffset + VerticesPerFan * VertexStride
     for (vertex in 0 until VerticesPerFan) {

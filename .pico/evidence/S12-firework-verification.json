@@ -1,0 +1,202 @@
+{
+  "milestone": "S12",
+  "date": "2026-11-27",
+  "status": "emulator-verified",
+  "environment": {
+    "sdk": "6.2.8",
+    "os": "6.2.1",
+    "device": "emulator-5554",
+    "applicationId": "app.yanhe.fireworks"
+  },
+  "build": {
+    "apk": "app/build/outputs/apk/debug/app-debug.apk",
+    "sha256": "a5ff180efefc42f7b17bcb721950d24dba6dbc0ec37d25fc80018dd1f68098e6",
+    "command": "./gradlew.bat clean assembleDebug testDebugUnitTest -Dorg.gradle.jvmargs=-Xmx2048m -Dfile.encoding=GBK",
+    "log": "s12-final-build-tests.log",
+    "tests": {
+      "tests": 7,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "projectDex": [
+      {
+        "intermediate": "app/build/intermediates/dex/debug/mergeProjectDexDebug/0/classes.dex",
+        "apk_entry": "classes2.dex",
+        "sha256": "b61fdcc7541cc763fa23d8463b10f901139eba5889e359028a95f65adddcfc42"
+      },
+      {
+        "intermediate": "app/build/intermediates/dex/debug/mergeProjectDexDebug/15/classes.dex",
+        "apk_entry": "classes3.dex",
+        "sha256": "f2c6fa5e0fb4d293de08c0b42db35491c39e50701ec25b88e5943180c2bfdd05"
+      },
+      {
+        "intermediate": "app/build/intermediates/dex/debug/mergeProjectDexDebug/5/classes.dex",
+        "apk_entry": "classes4.dex",
+        "sha256": "a6c68ebfdf98f78502fc646e1a342d982cacbe18051bd69239e499322250c02e"
+      },
+      {
+        "intermediate": "app/build/intermediates/dex/debug/mergeProjectDexDebug/9/classes.dex",
+        "apk_entry": "classes5.dex",
+        "sha256": "b892a507dc12beefa46902175e0129f3ae303c5c1f535e1eeb75864be87bde95"
+      }
+    ],
+    "experimentalApiCheck": "PASS, no active experimental opt-in"
+  },
+  "implementation": {
+    "meshSlots": [
+      800,
+      1200
+    ],
+    "mainTrajectories": [
+      184,
+      284
+    ],
+    "slotsPerTrajectory": 4,
+    "reservedBurstSlots": 64,
+    "layers": [
+      "bright core",
+      "colored halo",
+      "two connected streak sections",
+      "two staggered expansion rings",
+      "12 embers",
+      "four flash slots"
+    ],
+    "lifetimeSeconds": [
+      1.85,
+      2.23
+    ],
+    "launchSeconds": 0.65,
+    "animationSeconds": 2.88,
+    "manualLaunch": "BurstFirework shares AnimatedFireworkMesh with program; centered gold sphere and seed 238",
+    "stageCompositing": {
+      "backdropOrder": 0,
+      "fireworkOrder": 1,
+      "blending": "ADD",
+      "depthWrite": false,
+      "applyToneMapping": false,
+      "verifiedScope": "SDK 6.2.8 and OS 6.2.1 emulator"
+    },
+    "provenance": "Independently authored procedural geometry and animation; reference application inspected read-only"
+  },
+  "verification": {
+    "projectAudit": "s12-project-audit.json",
+    "stageAudit": "s12-stage-audit.json",
+    "volumeAudit": "s12-volume-audit.json",
+    "auditScope": "Scenario audits collectively cover Stage and Volume components",
+    "pause": {
+      "seconds": 4,
+      "duration": 14,
+      "observationSeparationSeconds": 2,
+      "evidence": [
+        "s12-stage-paused-a.json",
+        "s12-stage-paused-b.json"
+      ]
+    },
+    "completion": [
+      "s12-stage-complete.json",
+      "s12-volume-program-complete.json"
+    ],
+    "stageReturn": "s12-editor-restored.json",
+    "restoredSavedProgram": {
+      "evidence": "s12-final-editor.json",
+      "shots": [
+        {
+          "id": 1,
+          "seconds": 1,
+          "shape": "Sphere",
+          "palette": "Gold",
+          "position": "Left",
+          "seed": 238
+        },
+        {
+          "id": 2,
+          "seconds": 5,
+          "shape": "Heart",
+          "palette": "Gold",
+          "position": "Right",
+          "seed": 617
+        },
+        {
+          "id": 3,
+          "seconds": 8,
+          "shape": "Heart",
+          "palette": "Gold",
+          "position": "Right",
+          "seed": 937
+        },
+        {
+          "id": 4,
+          "seconds": 11,
+          "shape": "Heart",
+          "palette": "Gold",
+          "position": "Right",
+          "seed": -1267643985
+        }
+      ],
+      "durationSeconds": 14,
+      "checked": "Editor confirms first-shot settings, four timings and saved state"
+    },
+    "crashBuffer": "s12-crash-final.log is empty"
+  },
+  "recordings": {
+    "finalApkStage": [
+      "s12-stage-full.mp4",
+      "s12-stage-blue-ring.mp4"
+    ],
+    "finalApkVolume": "s12-volume-program-retry.mp4",
+    "preview": "s12-stage-preview.gif",
+    "aspectRatio": "2160x2158 video, preserved when creating preview",
+    "candidateSphere": "s12-reverse.mp4 uses same rendering code before comment-only final build"
+  },
+  "benchmark": {
+    "log": "s12-benchmark-final.log",
+    "samplesPerTier": 1000,
+    "warmupPerTier": 90,
+    "scope": "Application mesh update CPU and wall time on emulator host",
+    "milliseconds": [
+      {
+        "slots": 0,
+        "cpuP50": 0.00529,
+        "cpuP95": 0.009047,
+        "wallP50": 0.003237,
+        "wallP95": 0.005881
+      },
+      {
+        "slots": 400,
+        "cpuP50": 1.557675,
+        "cpuP95": 2.150744,
+        "wallP50": 1.954566,
+        "wallP95": 7.263173
+      },
+      {
+        "slots": 800,
+        "cpuP50": 2.746661,
+        "cpuP95": 3.897865,
+        "wallP50": 3.238403,
+        "wallP95": 5.503675
+      },
+      {
+        "slots": 1200,
+        "cpuP50": 3.760059,
+        "cpuP95": 5.620483,
+        "wallP50": 4.710246,
+        "wallP95": 14.890066
+      }
+    ]
+  },
+  "recoveries": [
+    "Stale APK project DEX fixed by clean rebuild; all four intermediate project DEX hashes now match APK entries",
+    "Initial Volume recording failed duration verification; successful retry receipt supersedes failed capture",
+    "One transient ADB offline recovered with device discovery",
+    "Interaction monitor unavailable on some dispatches; semantic query, log and visual outcomes separately verified",
+    "Earlier temporary contact sheets stretched frames; final preview preserves source aspect ratio"
+  ],
+  "remaining": [
+    "PICO Space hardware compatibility, stereo GPU frame cost and thermal performance",
+    "Independent 30-degree oblique shape and binocular consistency checks",
+    "Expanded Stage side launches reach fixed forward capture edges; controls obscure lower-left area",
+    "Volume default viewing distance gives small angular size",
+    "Reference application runtime visuals and Bloom state remain unverified"
+  ]
+}
