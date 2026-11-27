@@ -61,4 +61,5 @@ For development, authoring, audit, unknown targets or arguments, ambiguity, or r
 - 本轮曾遇到中间 DEX 已更新、APK 内 DEX 陈旧的增量打包问题，通过 `clean assembleDebug` 恢复。再次遇到安装后代码未生效时，比较中间 DEX 与 APK DEX 哈希，再清理重构建。
 
 - S13 将 Ring 改为具有深度管径的环面分布，Heart 保留识别曲线并使用前后扭转弧层，二者另有四分之一轨迹组成中心星壳。Stage 放大场地时，粒子半径按场地缩放倒数补偿，保持亮核与亮迹清晰。视觉结构参考美国烟火协会术语，不复用资源。详见 `docs/参考_心跳粒子视觉研究.md`。
-- S13 clean build 和 7 项单测通过，模拟器已装当前 APK。一次 Stage 视觉录像因相机视角偏离舞台没有看到烟花，不能作为视觉验收证据。有效视角与 PICO Space 实机仍待验证。
+- S13 clean build 和 7 项单测通过。首次 Stage 录像视角偏离舞台，后续已在居中视角完成 3.2 倍展开回归，见最新 S13 验收记录。PICO Space 实机及斜侧纵深仍待验证。
+- S13 后续回归将 Stage 最大缩放系数由 4.6 降为 3.2，并保留粒子尺寸逆缩放。OS 6.2.1 模拟器居中视角短录制中，亮核和拖尾清晰，四发节目完成；正面心形仍偏放射花束，斜侧纵深继续待调。证据见 `.pico/evidence/S13-firework-verification.json`。

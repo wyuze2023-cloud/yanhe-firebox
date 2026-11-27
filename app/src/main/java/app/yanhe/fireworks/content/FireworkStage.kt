@@ -231,7 +231,7 @@ private class StageScene {
 
     fun update(expansion: Float, burstRequest: Int) {
         if (expansion != appliedExpansion) {
-            val scale = 1f + 3.6f * expansion
+            val scale = 1f + 2.2f * expansion
             field.components[TransformComponent::class.java]?.scaleVector = Vector3(scale, scale, scale)
             val inverseScale = 1f / scale
             burst?.setPointSizeScale(inverseScale)

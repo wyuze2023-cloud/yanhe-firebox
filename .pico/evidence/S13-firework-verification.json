@@ -1,6 +1,6 @@
 {
   "milestone": "S13",
-  "status": "build-install-passed_visual-review-inconclusive",
+  "status": "build-install-passed_visual-review-partial",
   "environment": {
     "sdk": "6.2.8",
     "os": "6.2.1",
@@ -9,7 +9,7 @@
   },
   "apk": {
     "path": "app/build/outputs/apk/debug/app-debug.apk",
-    "sha256": "cb7b867aadc10ff7aab5c7501542b101dc1f49ae05b09e22baf0a91088b3552f",
+    "sha256": "41f76bfcf4aa7125d19bfde53634cdb2d2487b84a824cb9d74ffe537fcbc049e",
     "cleanBuild": "SUCCESS",
     "unitTests": {
       "tests": 7,
@@ -24,12 +24,17 @@
     "ring": "Toroidal shell with 0.31m maximum Z spread before stage scaling",
     "heart": "Preserved recognizable contour with layered depth arcs",
     "innerShell": "25% of ring and heart trajectories form a compact center star shell at 0.44 spread",
-    "stageClarity": "Spark, halo, streak, flash and ring widths multiply by inverse field expansion scale while flight positions continue to scale"
+    "stageClarity": "Spark, halo, streak, flash and ring widths multiply by inverse field expansion scale while flight positions continue to scale",
+    "stageExpansion": "Reduced maximum uniform field scale from 4.6x to 3.2x; inverse particle-size compensation remains tied to the actual scale."
   },
   "visualEvidence": {
-    "capture": "s13-stage-depth-clear.mp4",
-    "captureResult": "SUCCESS, 29.309 seconds",
-    "review": "The emulator camera pose was outside the Stage scene, so no firework appeared. This recording does not verify shape depth or clarity.",
+    "capture": "s13-stage-scale32.mp4",
+    "captureResult": "SUCCESS, 19.448 seconds, 2160x2158, four-shot program reached 17/17 seconds",
+    "review": "Correct centered Stage view confirmed crisp colored cores and trails at 100% expansion. The firework envelope stays more within the view than at 4.6x. The front view still reads the heart burst as a radial bouquet, so recognizable heart depth is only partially verified.",
+    "representativeFrames": [
+      "s13-stage-scale32-10.png",
+      "s13-stage-scale32-13.png"
+    ],
     "cameraRestored": true
   },
   "appState": {
@@ -40,7 +45,7 @@
   },
   "researchSource": "https://www.americanpyro.com/display-fireworks-glossary",
   "limitations": [
-    "No valid emulator view of the revised effects in this round",
-    "No PICO Space hardware performance or optical verification"
+    "Heart silhouette and depth remain weak from the front view, and a separate oblique view is still needed",
+    "PICO Space hardware performance and optical verification are unavailable without the headset"
   ]
 }
