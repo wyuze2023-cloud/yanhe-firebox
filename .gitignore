@@ -73,3 +73,4 @@ google-services.json
 
 # Agent scratch working files
 /.scratch/
+.vibelab/

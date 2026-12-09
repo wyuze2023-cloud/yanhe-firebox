@@ -1,0 +1,45 @@
+app:
+  id: "7717118525671849999"
+  name: 焰盒
+  slogan: 把一场烟花秀装进桌上的盒子，推开就是你的夜空
+  description: |-
+    【PICO Space Program 参赛作品】《焰盒》把一场烟花秀装进一个可以摆在桌上的盒子。
+
+    在平面窗里编排 1–6 发节目：选弹型（球形／圆环／心形）、配色与位置，排好时间线，随时导出节目单。切到体积窗，桌面上 0.9 立方米的微缩场地按同一条时间线预演。点「放映」进入 Mixed Stage，把场地展开从 0 推到 100，微缩场地连续长成真实尺度，烟花在你自己的房间里炸开。
+
+    场地展开是连续过渡，不是场景切换：收起时是桌上的微缩场地，展开后是站在场地里的真实视角，中间每一档都能停。
+
+    全片无第三方美术与音频素材，音效由工程内脚本合成。
+  tags: [ vibelab_server_vibe_app_tag_media_entertainment ]
+  category: application
+  icon: release-assets/icon.png
+  landscape: release-assets/landscape.png
+  detail_images:
+    - release-assets/detail-01-dual-window.png
+    - release-assets/detail-02-program-editor.png
+    - release-assets/detail-03-stage-0.png
+    - release-assets/detail-04-stage-100.png
+    - release-assets/detail-05-spatial-audio.png
+  videos:
+    - file: release-assets/video-01-workflow.mp4
+      cover: release-assets/video-01-workflow-cover.png
+    - file: release-assets/video-02-heart-depth.mp4
+      cover: release-assets/video-02-heart-depth-cover.png
+version:
+  name: "1.0"
+  notes: 首个参赛版本：平面窗节目编排（1–6 发）、体积窗预演、Mixed Stage 场地展开与放映、返回编辑、节目单导出、原创合成空间音效。
+  contact_email: ""
+  review_notes: |-
+    需 PICO OS 6 设备或 PICO Emulator 6.2 运行，依赖 Spatial SDK 6.2.8 的体积窗与 Mixed Stage 能力。
+
+    本版本全部功能在 PICO Emulator 6.2.1 上完成验证；真机性能、发热与光学数据尚未采集。
+
+    手持烟花依赖手部捏合触发，模拟器无手部追踪数据，该功能未做实机验证；不影响主流程（编排、预演、放映、返回、导出）。
+build:
+  repo_url: https://github.com/wyuze2023-cloud/yanhe-firebox
+  repo_visibility: public
+  tech_stack: android_spatial
+  ai_tool: Codex
+  ai_model: gpt-6.2-sol
+  features: [ hand_tracking, mixed_reality, controller_support ]
+  teammates: []
