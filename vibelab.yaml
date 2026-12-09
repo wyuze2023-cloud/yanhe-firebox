@@ -17,6 +17,7 @@ app:
   detail_images:
     - release-assets/detail-01-dual-window.png
     - release-assets/detail-02-program-editor.png
+    - release-assets/detail-06-ai-offline-preset.png
     - release-assets/detail-03-stage-0.png
     - release-assets/detail-04-stage-100.png
     - release-assets/detail-05-spatial-audio.png
