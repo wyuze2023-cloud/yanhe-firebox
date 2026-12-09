@@ -42,7 +42,7 @@ class ProgramStoreTest {
             val store = ProgramStore(file)
             store.write(FireworkProgram.default())
             val valid = file.readText()
-            for (invalid in listOf("{", valid.replace("\"version\": 2", "\"version\": 99"),
+            for (invalid in listOf("{", valid.replace("\"version\": 3", "\"version\": 99"),
                 valid.replace("\"seconds\": 4", "\"seconds\": 2"))) {
                 file.writeText(invalid)
                 assertThrows(Exception::class.java) { store.read() }
@@ -60,7 +60,7 @@ class ProgramStoreTest {
             val store = ProgramStore(file)
             val original = FireworkProgram.default()
             store.write(original)
-            file.writeText(file.readText().replace("\"version\": 2", "\"version\": 1"))
+            file.writeText(file.readText().replace("\"version\": 3", "\"version\": 1"))
             assertEquals(original, store.read())
             val extended = FireworkProgram(original.shots + original.shots.last().copy(id = 4, seconds = 11))
             assertEquals(listOf(1, 2, 3, 4), extended.shots.map { it.id })

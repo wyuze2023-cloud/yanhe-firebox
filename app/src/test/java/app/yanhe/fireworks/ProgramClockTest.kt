@@ -2,6 +2,7 @@ package app.yanhe.fireworks
 
 import app.yanhe.fireworks.content.FireworkProgram
 import app.yanhe.fireworks.content.FireworkProgramState
+import app.yanhe.fireworks.content.BurstShape
 import app.yanhe.fireworks.content.LaunchPosition
 import app.yanhe.fireworks.content.ProgramClock
 import app.yanhe.fireworks.content.ProgramShot
@@ -66,5 +67,24 @@ class ProgramClockTest {
         repeat(3) { state.removeSelected() }
         assertEquals(1, state.program.shots.size)
         assertEquals(0, state.selected)
+    }
+
+    @Test
+    fun volumetricPreviewFollowsTheEditedProgramSelection() {
+        val state = FireworkProgramState()
+        val fallback = state.program.shots.first().copy(id = 0, seconds = 0)
+        assertEquals(fallback, state.volumePreviewShot(fallback))
+
+        state.editorOpen = true
+        state.selected = 1
+        assertEquals(state.program.shots[1], state.volumePreviewShot(fallback))
+
+        state.edit { it.copy(shape = BurstShape.Heart, position = LaunchPosition.Right) }
+        assertEquals(state.program.shots[1], state.volumePreviewShot(fallback))
+        assertEquals(BurstShape.Heart, state.volumePreviewShot(fallback).shape)
+        assertEquals(LaunchPosition.Right, state.volumePreviewShot(fallback).position)
+
+        state.editorOpen = false
+        assertEquals(fallback, state.volumePreviewShot(fallback))
     }
 }

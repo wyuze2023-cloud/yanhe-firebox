@@ -39,6 +39,7 @@ internal data class ProgramShot(
     val palette: ShotPalette,
     val position: LaunchPosition,
     val seed: Int,
+    val recipe: FireworkRecipe? = null,
 )
 
 internal data class FireworkProgram(val shots: List<ProgramShot>) {
@@ -52,6 +53,17 @@ internal data class FireworkProgram(val shots: List<ProgramShot>) {
     }
 
     companion object {
+        fun showcase() = FireworkProgram(
+            listOf(
+                ProgramShot(1, 1, BurstShape.Sphere, ShotPalette.Gold, LaunchPosition.Left, 1823),
+                ProgramShot(2, 6, BurstShape.Ring, ShotPalette.Blue, LaunchPosition.Right, 2909),
+                ProgramShot(3, 11, BurstShape.Heart, ShotPalette.Gold, LaunchPosition.Center, 3917),
+                ProgramShot(4, 15, BurstShape.Sphere, ShotPalette.Blue, LaunchPosition.Right, 4513),
+                ProgramShot(5, 18, BurstShape.Ring, ShotPalette.Gold, LaunchPosition.Left, 5741),
+                ProgramShot(6, 21, BurstShape.Heart, ShotPalette.Blue, LaunchPosition.Center, 6701),
+            ),
+        )
+
         fun default() = FireworkProgram(
             listOf(
                 ProgramShot(1, 1, BurstShape.Sphere, ShotPalette.Gold, LaunchPosition.Left, 238),
@@ -75,6 +87,9 @@ internal class FireworkProgramState {
         private set
     var selected by mutableStateOf(0)
     var editorOpen by mutableStateOf(false)
+    fun volumePreviewShot(fallback: ProgramShot): ProgramShot =
+        if (editorOpen) program.shots.getOrNull(selected) ?: fallback else fallback
+
     var storageStatus by mutableStateOf(ProgramStorageStatus.Loading)
         private set
     val ready: Boolean get() = storageStatus != ProgramStorageStatus.Loading
@@ -163,6 +178,13 @@ internal class FireworkProgramState {
         if (program.shots.size <= 1) return
         program = FireworkProgram(program.shots.filterIndexed { index, _ -> index != selected })
         selected = selected.coerceAtMost(program.shots.lastIndex)
+        save()
+    }
+
+    fun replaceWithGenerated(program: FireworkProgram) {
+        this.program = program
+        selected = 0
+        editorOpen = true
         save()
     }
 

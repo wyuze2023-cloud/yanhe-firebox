@@ -18,9 +18,15 @@ internal fun exportProgram(context: Context, program: FireworkProgram): String {
         appendLine("发数：${program.shots.size}")
         appendLine()
         program.shots.forEachIndexed { index, shot ->
-            appendLine("第 ${index + 1} 发 · ${shot.seconds} 秒 · ${context.getString(shot.shape.title)} · " +
+            val shapeTitle = shot.recipe?.pattern?.let { context.getString(it.title) }
+                ?: context.getString(shot.shape.title)
+            appendLine("第 ${index + 1} 发 · ${shot.seconds} 秒 · $shapeTitle · " +
                 "${context.getString(shot.palette.title)} · ${context.getString(shot.position.title)}")
             appendLine("  ID：${shot.id}　随机种子：${shot.seed}")
+            shot.recipe?.let { recipe ->
+                appendLine("  原创配方：${recipe.pattern.apiId} · #${recipe.primaryColor.toString(16)} / " +
+                    "#${recipe.secondaryColor.toString(16)} / #${recipe.accentColor.toString(16)}")
+            }
         }
     }
     val values = ContentValues().apply {

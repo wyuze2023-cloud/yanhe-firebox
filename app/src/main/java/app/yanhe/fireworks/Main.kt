@@ -1,6 +1,7 @@
 package app.yanhe.fireworks
 
 import android.util.Log
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -8,7 +9,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalContext
 import app.yanhe.fireworks.data.ProgramStore
 import java.io.File
@@ -16,6 +16,7 @@ import app.yanhe.fireworks.content.FireworkStage
 import app.yanhe.fireworks.content.FireworkVolume
 import app.yanhe.fireworks.content.FireworkPreviewState
 import app.yanhe.fireworks.content.FireworkProgramState
+import app.yanhe.fireworks.content.FireworkProgram
 import app.yanhe.fireworks.content.HomePage
 import com.pico.spatial.ui.design.PicoTheme
 import com.pico.spatial.ui.foundation.dsl.DefaultWindowContainer
@@ -46,9 +47,16 @@ fun mainApp(scope: SpatialAppScope) =
         val stageVisible = mutableStateOf(false)
         val preview = FireworkPreviewState()
         val program = FireworkProgramState()
+        val stageProgram = mutableStateOf<FireworkProgram?>(null)
+        val stageShowcase = mutableStateOf(false)
+        var editorCount = 0
         // Return navigation must outlive the Stage composition.
         val navigationScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
         DefaultWindowContainer {
+            DisposableEffect(Unit) {
+                editorCount++
+                onDispose { editorCount-- }
+            }
             val context = LocalContext.current.applicationContext
             LaunchedEffect(program) {
                 program.initialize(ProgramStore(File(context.filesDir, "program.json")), navigationScope)
@@ -57,18 +65,41 @@ fun mainApp(scope: SpatialAppScope) =
             val scope = rememberCoroutineScope()
             var opening by remember { mutableStateOf(false) }
             var showError by remember { mutableStateOf(false) }
+            var volumeOpenFailed by remember { mutableStateOf(false) }
             PicoTheme {
                 HomePage(
                     preview = preview,
                     program = program,
                     onLaunch3d = {
-                        burstRequest.intValue++
-                        navigator.openWindowContainer(FireworkVolumeId, tag = FireworkVolumeId)
+                        if (!opening) {
+                            opening = true
+                            volumeOpenFailed = false
+                            scope.launch {
+                                try {
+                                    // Relaunching from the system can open the editor while Stage is still alive.
+                                    if (stageVisible.value) {
+                                        navigator.closeStage()
+                                        stageVisible.value = false
+                                    }
+                                    burstRequest.intValue++
+                                    navigator.openWindowContainer(FireworkVolumeId, tag = FireworkVolumeId)
+                                } catch (cancelled: CancellationException) {
+                                    throw cancelled
+                                } catch (error: Exception) {
+                                    volumeOpenFailed = true
+                                    Log.e("YanheStage", "Opening 3D preview failed", error)
+                                } finally {
+                                    opening = false
+                                }
+                            }
+                        }
                     },
-                    onOpenStage = {
+                    onOpenStage = { showcase ->
                         if (!opening) {
                             opening = true
                             showError = false
+                            stageShowcase.value = showcase
+                            stageProgram.value = if (showcase) FireworkProgram.showcase() else program.program
                             stageVisible.value = true
                             scope.launch {
                                 try {
@@ -91,6 +122,7 @@ fun mainApp(scope: SpatialAppScope) =
                     },
                     openingStage = opening,
                     stageOpenFailed = showError,
+                    volumeOpenFailed = volumeOpenFailed,
                 )
             }
         }
@@ -98,19 +130,22 @@ fun mainApp(scope: SpatialAppScope) =
             id = FireworkVolumeId,
             form = Form.Volumetric,
             defaultSize = WindowContainerSize(0.9f, 0.9f, 0.9f, LengthUnit.Meters),
-            worldScale = WorldScale.Fixed,
+            // Keep preview controls readable when the system places this window farther away.
+            worldScale = WorldScale.Dynamic,
             enableMaterialBackground = false,
             placement = {
-                val anchor = containers.firstOrNull { it.id == MainWindowId }
-                if (anchor == null) Placement.none()
-                else Placement.placement(anchor, Placement.Orientation.Right, 32.dp)
+                containers.firstOrNull { it.state.isFocused }?.let { anchor ->
+                    Placement.placement(anchor, Placement.Orientation.Right)
+                } ?: Placement.none()
             },
         ) {
             val navigator = LocalSpatialNavigator.current
+            val volumePreviewShot = program.volumePreviewShot(preview.snapshot())
             PicoTheme {
                 FireworkVolume(
                     burstRequest,
                     program.program,
+                    volumePreviewShot,
                     onReturn = { navigator.closeWindowContainer(FireworkVolumeId, tag = FireworkVolumeId) },
                     paused = stageVisible.value,
                 )
@@ -121,9 +156,11 @@ fun mainApp(scope: SpatialAppScope) =
                 FireworkStage(
                     MainWindowId,
                     FireworkVolumeId,
-                    program.program,
+                    stageProgram.value ?: program.program,
                     navigationScope,
                     onClosed = { stageVisible.value = false },
+                    hasEditor = { editorCount > 0 },
+                    showcase = stageShowcase.value,
                 )
             }
         }

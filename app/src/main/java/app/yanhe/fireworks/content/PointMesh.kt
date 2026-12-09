@@ -101,8 +101,8 @@ internal class PointMesh private constructor(
                 setName(name)
                 components[ModelComponent::class.java] = ModelComponent(mesh, material)
                 if (drawOrderGroup != null) {
-                    // SDK 6.2.8 / OS 6.2.1 emulator verified: sparks at 1 render above the backdrop at 0.
-                    components[DrawOrderGroupComponent::class.java] = DrawOrderGroupComponent(drawOrderGroup, 1)
+                    // SDK 6.2.8 / OS 6.2.1 emulator verified: sparks at 2 render above the backdrop (0) and field (1).
+                    components[DrawOrderGroupComponent::class.java] = DrawOrderGroupComponent(drawOrderGroup, 2)
                 }
             }
             return PointMesh(entity, mesh, material).also {

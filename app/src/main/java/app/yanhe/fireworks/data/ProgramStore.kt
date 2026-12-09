@@ -3,6 +3,8 @@ package app.yanhe.fireworks.data
 import android.util.AtomicFile
 import app.yanhe.fireworks.content.BurstShape
 import app.yanhe.fireworks.content.FireworkProgram
+import app.yanhe.fireworks.content.FireworkPattern
+import app.yanhe.fireworks.content.FireworkRecipe
 import app.yanhe.fireworks.content.LaunchPosition
 import app.yanhe.fireworks.content.MaxProgramShots
 import app.yanhe.fireworks.content.ProgramDurationSeconds
@@ -13,7 +15,7 @@ import org.json.JSONObject
 import java.io.File
 import java.io.FileNotFoundException
 
-/** Reads the original three-shot format and writes variable-length version 2. */
+/** Reads program formats 1–3 and writes the current recipe-capable format. */
 internal class ProgramStore(private val file: File) {
     private val atomicFile = AtomicFile(file)
 
@@ -27,7 +29,7 @@ internal class ProgramStore(private val file: File) {
         }
         val document = JSONObject(bytes.toString(Charsets.UTF_8))
         val version = document.integer("version")
-        require(version == 1 || version == 2) { "Unsupported program version" }
+        require(version in 1..3) { "Unsupported program version" }
         val entries = document.getJSONArray("shots")
         require(entries.length() in 1..MaxProgramShots) { "Invalid shot count" }
         if (version == 1) require(entries.length() == 3) { "Invalid version 1 shot count" }
@@ -40,6 +42,21 @@ internal class ProgramStore(private val file: File) {
                 palette = ShotPalette.valueOf(shot.getString("palette")),
                 position = LaunchPosition.valueOf(shot.getString("position")),
                 seed = shot.integer("seed"),
+                recipe = shot.optJSONObject("recipe")?.let { recipe ->
+                    val patternId = recipe.getString("pattern")
+                    val pattern = FireworkPattern.entries.firstOrNull { it.apiId == patternId }
+                        ?: throw IllegalArgumentException("Unknown generated firework pattern")
+                    FireworkRecipe(
+                        pattern = pattern,
+                        primaryColor = recipe.integer("primaryColor"),
+                        secondaryColor = recipe.integer("secondaryColor"),
+                        accentColor = recipe.integer("accentColor"),
+                        spread = recipe.number("spread"),
+                        depth = recipe.number("depth"),
+                        twist = recipe.number("twist"),
+                        gravity = recipe.number("gravity"),
+                    )
+                },
             )
         })
         validate(program)
@@ -54,16 +71,28 @@ internal class ProgramStore(private val file: File) {
         validate(program)
         val entries = JSONArray()
         for (shot in program.shots) {
-            entries.put(JSONObject()
+            val entry = JSONObject()
                 .put("id", shot.id)
                 .put("seconds", shot.seconds)
                 .put("shape", shot.shape.name)
                 .put("palette", shot.palette.name)
                 .put("position", shot.position.name)
-                .put("seed", shot.seed))
+                .put("seed", shot.seed)
+            shot.recipe?.let { recipe ->
+                entry.put("recipe", JSONObject()
+                    .put("pattern", recipe.pattern.apiId)
+                    .put("primaryColor", recipe.primaryColor)
+                    .put("secondaryColor", recipe.secondaryColor)
+                    .put("accentColor", recipe.accentColor)
+                    .put("spread", recipe.spread.toDouble())
+                    .put("depth", recipe.depth.toDouble())
+                    .put("twist", recipe.twist.toDouble())
+                    .put("gravity", recipe.gravity.toDouble()))
+            }
+            entries.put(entry)
         }
         val bytes = JSONObject()
-            .put("version", 2)
+            .put("version", 3)
             .put("durationSeconds", program.durationSeconds)
             .put("shots", entries)
             .toString(2)
@@ -94,5 +123,13 @@ internal class ProgramStore(private val file: File) {
         val number = (value as Number).toLong()
         require(number in Int.MIN_VALUE.toLong()..Int.MAX_VALUE.toLong()) { "$key is out of range" }
         return number.toInt()
+    }
+
+    private fun JSONObject.number(key: String): Float {
+        val value = get(key)
+        require(value is Number) { "$key must be a number" }
+        val number = value.toFloat()
+        require(number.isFinite()) { "$key must be finite" }
+        return number
     }
 }

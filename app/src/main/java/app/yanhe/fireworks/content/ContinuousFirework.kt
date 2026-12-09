@@ -5,6 +5,8 @@ import android.os.Process
 import android.os.SystemClock
 import android.os.Trace
 import android.util.Log
+import app.yanhe.fireworks.content.FireworkTiming.FadeSeconds
+import app.yanhe.fireworks.content.FireworkTiming.LaunchSeconds
 import com.pico.spatial.core.ecs.BoundingBox
 import com.pico.spatial.core.ecs.Component
 import com.pico.spatial.core.ecs.Entity
@@ -23,8 +25,6 @@ import kotlin.random.Random
 
 private const val ShowPointCount = 1200
 private const val CycleSeconds = 3.2f
-private const val LaunchSeconds = 0.65f
-private const val FadeSeconds = 2.23f
 private const val LogTag = "YanheShow"
 private val PulseX = FloatArray(25) { cos(it * 2.0 * PI / 24).toFloat() }
 private val PulseY = FloatArray(25) { sin(it * 2.0 * PI / 24).toFloat() }
@@ -160,13 +160,37 @@ internal class AnimatedFireworkMesh(
         val goldenAngle = PI * (3.0 - sqrt(5.0))
         val phase = (shot?.seed ?: 0) * goldenAngle
         val random = Random(shot?.seed ?: 238)
+        val recipe = shot?.recipe
+        val recipePhase = (((shot?.seed ?: 0) % 1024) / 1024.0 * 2.0 * PI).toFloat()
+        val heartSamples = (rayCount + 2) / 3
+        val heartOutlineSamples = (heartSamples - (heartSamples + 8) / 9).coerceAtLeast(1)
         for (ray in 0 until rayCount) {
             val height = 1f - 2f * (ray + 0.5f) / rayCount
             val horizontal = sqrt(1f - height * height)
             val speed = 0.66f + (ray * 37 % 61) * 0.0057f
-            val angle = ray * goldenAngle + phase
+            val isHeart = shot?.shape == BurstShape.Heart
+            val heartSample = ray / 3
             val layeredShape = shot?.shape == BurstShape.Ring || shot?.shape == BurstShape.Heart
-            if (layeredShape && ray % 4 == 0) {
+            val innerStar = when (shot?.shape) {
+                BurstShape.Ring -> ray % 4 == 0
+                BurstShape.Heart -> heartSample % 9 == 0
+                else -> false
+            }
+            val angle = if (isHeart && !innerStar) {
+                // Skip the inner-star groups so the remaining contour has evenly spaced samples.
+                val contourSample = heartSample - heartSample / 9 - 1
+                HeartContour.angleAt(contourSample.toDouble() / heartOutlineSamples + phase / (2 * PI))
+            } else {
+                (if (isHeart) heartSample else ray) * goldenAngle + phase
+            }
+            val recipeDirection = recipe?.let {
+                recipeDirection(it, ray, rayCount, goldenAngle.toFloat(), recipePhase)
+            }
+            if (recipeDirection != null) {
+                raysX[ray] = recipeDirection.x
+                raysY[ray] = recipeDirection.y
+                raysZ[ray] = recipeDirection.z * recipe.depth
+            } else if (layeredShape && innerStar) {
                 // A compact inner star shell borrows the real-world pistil arrangement.
                 raysX[ray] = horizontal * cos(angle).toFloat() * speed
                 raysY[ray] = height * speed
@@ -182,14 +206,18 @@ internal class AnimatedFireworkMesh(
                     raysZ[ray] = sin(tubeAngle).toFloat() * 0.24f + cos(angle).toFloat() * 0.07f
                 }
                 BurstShape.Heart -> {
-                    val sine = sin(angle)
-                    val shellLayer = (ray % 3 - 1) * 0.045f
-                    val outline = 0.89f + (ray % 17) * 0.013f + shellLayer
-                    raysX[ray] = (sine * sine * sine * outline).toFloat()
-                    raysY[ray] = ((13 * cos(angle) - 5 * cos(2 * angle) -
-                        2 * cos(3 * angle) - cos(4 * angle) + 2) * outline / 16).toFloat()
-                    // Front and rear arcs form a twisted shell around the familiar heart outline.
-                    raysZ[ray] = (0.24f * sin(angle * 2.0).toFloat() + shellLayer * 1.4f + raysX[ray] * 0.12f)
+                    val shell = ray % 3
+                    val depthLayer = shell - 1
+                    val shellScale = if (shell == 1) 1f else 0.94f
+                    val shellAngle = angle + depthLayer * 0.025f
+                    val shellSine = sin(shellAngle)
+                    val outline = shellScale + sin(ray * 2.17f) * 0.012f
+                    raysX[ray] = (shellSine * shellSine * shellSine * outline).toFloat()
+                    raysY[ray] = ((13 * cos(shellAngle) - 5 * cos(2 * shellAngle) -
+                        2 * cos(3 * shellAngle) - cos(4 * shellAngle) + 2) * outline / 16).toFloat()
+                    // Aligned angular samples keep all three separated shells on one readable contour.
+                    raysZ[ray] = (depthLayer * 0.22f + 0.075f * sin(shellAngle * 2.0).toFloat() +
+                        raysX[ray] * 0.12f)
                 }
                 else -> {
                     raysX[ray] = horizontal * cos(angle).toFloat() * speed
@@ -199,8 +227,12 @@ internal class AnimatedFireworkMesh(
             }
             sizes[ray] = 0.0048f + random.nextFloat() * 0.0024f
             brightness[ray] = 0.75f + random.nextFloat() * 0.25f
-            // Every spark finishes within the existing 2.88-second shot window.
-            lifetimes[ray] = 1.85f + random.nextFloat() * (FadeSeconds - 1.85f)
+            // Burst age excludes ascent. All sparks reach zero before the mesh is hidden.
+            lifetimes[ray] = if (shot?.shape == BurstShape.Heart) {
+                FadeSeconds * (0.95f + random.nextFloat() * 0.05f)
+            } else {
+                1.85f + random.nextFloat() * (FadeSeconds - 1.85f)
+            }
         }
         mesh = PointMesh.attach(
             owner,
@@ -239,33 +271,38 @@ internal class AnimatedFireworkMesh(
         val launch = (time / LaunchSeconds).coerceAtMost(1f)
         val age = (time - LaunchSeconds).coerceAtLeast(0f)
         val x = shot?.position?.x ?: if (cool) 0.068f else -0.068f
-        val y = (if (shot == null) -0.30f else -0.15f) + 0.405f * launch * (2f - launch)
+        val y = FireworkTiming.launchHeight(if (shot == null) -0.30f else -0.15f, launch)
         val palette = shot?.palette ?: if (cool) ShotPalette.Blue else ShotPalette.Gold
+        val recipe = shot?.recipe
         if (launching) {
-            writeLaunch(buffer, x, y, launch, palette)
+            writeLaunch(buffer, x, y, launch, palette, recipe)
             return
         }
         val reach = if (shot == null) 0.40f else 0.36f
-        val spread = age / (age + 0.32f) * reach
+        val isHeart = shot?.shape == BurstShape.Heart
+        val gravity = recipe?.gravity ?: if (isHeart) 0.008f else 0.061f
+        val spreadDelay = if (isHeart) 0.14f else 0.32f
+        val spread = age / (age + spreadDelay) * reach * (recipe?.spread ?: 1f)
         for (ray in 0 until rayCount) {
             val point = ray * 4
             val progress = (age / lifetimes[ray]).coerceIn(0f, 1f)
-            val fade = 1f - progress * progress * progress
+            val fade = if (isHeart) FireworkTiming.heartOpacity(age, lifetimes[ray])
+                else 1f - progress * progress * progress
             val shimmer = 1f - 0.18f * progress + 0.18f * progress * sin(age * 31f + ray * 2.4f)
             val light = 255f * fade * brightness[ray] * shimmer
             val radius = sizes[ray] * (1f - progress * 0.42f) * pointSizeScale
-            val baseColor = when (ray % 8) {
+            val baseColor = recipe?.colorAt(ray.toFloat() / rayCount, ray % 9 == 0) ?: when (ray % 8) {
                 0 -> 0xFF65D8
                 1 -> 0xEFFF54
                 2 -> if (palette == ShotPalette.Gold) 0xFF9A5A else 0x64CFFF
                 else -> palette.spark
             }
-            val cooling = if (palette == ShotPalette.Gold) 0x185AC4 else 0xD85475
+            val cooling = recipe?.secondaryColor ?: if (palette == ShotPalette.Gold) 0x185AC4 else 0xD85475
             val rgb = blendSparkColor(baseColor, cooling, progress * progress * 0.7f)
             val core = blendSparkColor(rgb, 0xF4F7FF, (1f - progress) * 0.42f)
             val raySpread = spread * trajectoryScales[ray]
             val headX = x + raysX[ray] * raySpread
-            val headY = y + raysY[ray] * raySpread - 0.061f * age * age
+            val headY = y + raysY[ray] * raySpread - gravity * age * age
             val headZ = raysZ[ray] * raySpread
             writeGlowPoint(buffer, point, headX, headY, headZ, radius, core, light.toInt())
             writeGlowPoint(buffer, point + 1, headX, headY, headZ, radius * 3.1f, rgb, (light * 0.50f).toInt())
@@ -274,10 +311,10 @@ internal class AnimatedFireworkMesh(
             var previousZ = headZ
             for (section in 0..1) {
                 val sampleAge = (age - (section + 1) * 0.12f).coerceAtLeast(0f)
-                val sampleSpread = sampleAge / (sampleAge + 0.32f) * reach
+                val sampleSpread = sampleAge / (sampleAge + spreadDelay) * reach
                 val trailSpread = sampleSpread * trajectoryScales[ray]
                 val tailX = x + raysX[ray] * trailSpread
-                val tailY = y + raysY[ray] * trailSpread - 0.061f * sampleAge * sampleAge
+                val tailY = y + raysY[ray] * trailSpread - gravity * sampleAge * sampleAge
                 val tailZ = raysZ[ray] * trailSpread
                 writeGlowStreak(
                     buffer, point + 2 + section,
@@ -290,10 +327,17 @@ internal class AnimatedFireworkMesh(
                 previousZ = tailZ
             }
         }
-        writeBurstLayers(buffer, x, y, age, palette)
+        writeBurstLayers(buffer, x, y, age, palette, gravity, recipe)
     }
 
-    private fun writeLaunch(buffer: ByteBuffer, x: Float, y: Float, launch: Float, palette: ShotPalette) {
+    private fun writeLaunch(
+        buffer: ByteBuffer,
+        x: Float,
+        y: Float,
+        launch: Float,
+        palette: ShotPalette,
+        recipe: FireworkRecipe?,
+    ) {
         val alpha = (launch * 6.25f).coerceAtMost(1f)
         for (ray in 0 until rayCount) {
             val point = ray * 4
@@ -306,18 +350,29 @@ internal class AnimatedFireworkMesh(
             val light = if (ray % 7 == 0) 175f * alpha else 10f * alpha
             writeGlowPoint(buffer, point, headX, headY, headZ, sizes[ray] * pointSizeScale, 0xF4F7FF, light.toInt())
             writeGlowPoint(buffer, point + 1, headX, headY, headZ, sizes[ray] * 3f * pointSizeScale,
-                palette.spark, (light * 0.18f).toInt())
+                recipe?.primaryColor ?: palette.spark, (light * 0.18f).toInt())
             writeGlowStreak(buffer, point + 2, headX, headY, headZ,
-                headX, headY - 0.014f * launch, headZ, sizes[ray] * 0.7f * pointSizeScale, palette.spark, (light * 0.6f).toInt())
-            writeGlowPoint(buffer, point + 3, headX, headY, headZ, 0f, palette.spark, 0)
+                headX, headY - 0.014f * launch, headZ, sizes[ray] * 0.7f * pointSizeScale,
+                recipe?.secondaryColor ?: palette.spark, (light * 0.6f).toInt())
+            writeGlowPoint(buffer, point + 3, headX, headY, headZ, 0f, recipe?.secondaryColor ?: palette.spark, 0)
         }
         for (point in rayCount * 4 until pointCount) {
             writeGlowPoint(buffer, point, x, y, 0f, 0f, 0, 0)
         }
     }
 
-    private fun writeBurstLayers(buffer: ByteBuffer, x: Float, y: Float, age: Float, palette: ShotPalette) {
+    private fun writeBurstLayers(
+        buffer: ByteBuffer,
+        x: Float,
+        y: Float,
+        age: Float,
+        palette: ShotPalette,
+        gravity: Float,
+        recipe: FireworkRecipe?,
+    ) {
         val start = rayCount * 4
+        val coreColor = recipe?.accentColor ?: palette.core
+        val outerColor = recipe?.primaryColor ?: palette.spark
         // Two independent pulses expand and fade on different envelopes.
         for (ring in 0..1) {
             val ringAge = age - ring * 0.10f
@@ -333,7 +388,7 @@ internal class AnimatedFireworkMesh(
                 writeGlowStreak(buffer, start + ring * 24 + segment,
                     x + headX, y + headY, headX * 0.18f,
                     x + tailX, y + tailY, tailX * 0.18f,
-                    (0.007f * (1f - progress) + 0.001f) * pointSizeScale, palette.core, light)
+                    (0.007f * (1f - progress) + 0.001f) * pointSizeScale, coreColor, light)
             }
         }
         for (ember in 0 until 12) {
@@ -342,16 +397,74 @@ internal class AnimatedFireworkMesh(
             val spread = age / (age + 0.5f) * 0.21f
             val light = ((1f - progress) * (1f - progress) * 185f).toInt()
             writeGlowPoint(buffer, start + 48 + ember,
-                x + raysX[ray] * spread, y + raysY[ray] * spread - 0.048f * age * age,
-                raysZ[ray] * spread, 0.009f * (1f - progress) * pointSizeScale, palette.core, light)
+                x + raysX[ray] * spread, y + raysY[ray] * spread - gravity * 0.8f * age * age,
+                raysZ[ray] * spread, 0.009f * (1f - progress) * pointSizeScale, coreColor, light)
         }
         val flash = (1f - age / 0.34f).coerceIn(0f, 1f)
         writeGlowPoint(buffer, start + 60, x, y, 0f, (0.11f + age.coerceAtMost(0.34f) * 0.23f) * pointSizeScale,
-            palette.spark, (flash * flash * 170f).toInt())
-        writeGlowPoint(buffer, start + 61, x, y, 0f, 0.045f * pointSizeScale, palette.core, (flash * 240f).toInt())
+            outerColor, (flash * flash * 170f).toInt())
+        writeGlowPoint(buffer, start + 61, x, y, 0f, 0.045f * pointSizeScale, coreColor, (flash * 240f).toInt())
         writeGlowStreak(buffer, start + 62, x - 0.09f * flash, y, 0f, x + 0.09f * flash, y, 0f,
-            0.004f * pointSizeScale, palette.core, (flash * 200f).toInt())
+            0.004f * pointSizeScale, coreColor, (flash * 200f).toInt())
         writeGlowPoint(buffer, start + 63, x, y, 0f, 0.014f * pointSizeScale, 0xF4F7FF, (flash * 255f).toInt())
+    }
+
+    private fun recipeDirection(
+        recipe: FireworkRecipe,
+        ray: Int,
+        rayCount: Int,
+        goldenAngle: Float,
+        phase: Float,
+    ): Vector3 {
+        val progress = (ray + 0.5f) / rayCount
+        val height = 1f - 2f * progress
+        val horizontal = sqrt(1f - height * height)
+        val angle = ray * goldenAngle + phase + recipe.twist * height
+        val x: Float
+        val y: Float
+        val z: Float
+        when (recipe.pattern) {
+            FireworkPattern.SpiralGalaxy -> {
+                val radius = sqrt(progress)
+                val arm = ray % 3 * (2f * PI.toFloat() / 3f)
+                val spiralAngle = radius * 8f * PI.toFloat() + arm + phase
+                x = cos(spiralAngle) * radius
+                y = sin(radius * 6f * PI.toFloat() + arm) * 0.20f
+                z = sin(spiralAngle) * radius
+            }
+            FireworkPattern.DoubleHelix -> {
+                val strand = if (ray % 2 == 0) 0f else PI.toFloat()
+                val helixAngle = height * 5f * PI.toFloat() + phase + strand
+                x = cos(helixAngle) * 0.74f
+                y = height
+                z = sin(helixAngle) * 0.78f
+            }
+            FireworkPattern.Crown -> {
+                val petals = sin(angle * 7f)
+                val radius = 0.78f + 0.12f * cos(angle * 7f)
+                x = cos(angle) * radius
+                y = 0.20f + 0.32f * petals
+                z = sin(angle) * radius
+            }
+            FireworkPattern.TidalWave -> {
+                val ripple = 1f + 0.13f * sin(angle * 5f + height * 8f)
+                x = horizontal * cos(angle) * ripple
+                y = height + 0.10f * sin(angle * 3f + phase)
+                z = horizontal * sin(angle) * ripple
+            }
+            FireworkPattern.WillowRain -> {
+                x = horizontal * cos(angle) * (0.86f + progress * 0.12f)
+                y = 0.66f - progress * 1.45f
+                z = horizontal * sin(angle)
+            }
+            FireworkPattern.PrismOrbit -> {
+                val starRadius = 0.70f + 0.22f * cos(angle * 5f)
+                x = horizontal * cos(angle) * starRadius
+                y = height * 0.72f + 0.12f * sin(angle * 5f + phase)
+                z = sin(angle * 2f + phase) * 0.72f
+            }
+        }
+        return Vector3(x, y, z)
     }
 }
 
