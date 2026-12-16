@@ -4,6 +4,7 @@ import android.util.Log
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.ui.Modifier
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -21,13 +22,14 @@ import com.pico.spatial.core.ecs.EntityQueryCondition
 import com.pico.spatial.core.ecs.SceneUpdateContext
 import com.pico.spatial.core.ecs.System
 import com.pico.spatial.ui.design.Button
+import com.pico.spatial.ui.design.ButtonDefaults
 import com.pico.spatial.ui.design.PicoTheme
 import com.pico.spatial.ui.design.Text
 import com.pico.spatial.ui.design.ToggleButton
 import com.pico.spatial.ui.foundation.dsl.registerSystem
 import com.pico.spatial.ui.foundation.dsl.unregisterSystem
 
-private const val ProgramPointCount = 1200
+private const val ProgramPointCount = 3400
 
 internal enum class PlaybackPhase { Idle, Playing, Paused, Finished, Failed }
 
@@ -37,32 +39,42 @@ internal class ProgramPlayback {
         private set
     var phase by mutableStateOf(PlaybackPhase.Idle)
         private set
+    var launched by mutableIntStateOf(0)
+        private set
     var seconds by mutableIntStateOf(0)
         private set
 
     fun play(program: FireworkProgram) {
         run = ProgramClock(program)
         seconds = 0
+        launched = 0
         phase = PlaybackPhase.Playing
     }
 
     fun togglePause() {
-        phase = if (phase == PlaybackPhase.Playing) PlaybackPhase.Paused else PlaybackPhase.Playing
+        phase = when (phase) {
+            PlaybackPhase.Playing -> PlaybackPhase.Paused
+            PlaybackPhase.Paused -> PlaybackPhase.Playing
+            else -> return
+        }
     }
 
     fun stop() {
         run = null
         phase = PlaybackPhase.Idle
         seconds = 0
+        launched = 0
     }
 
     fun update(clock: ProgramClock) {
+        if (clock !== run) return
+        launched = clock.launched
         seconds = clock.seconds.toInt()
         if (clock.finished) phase = PlaybackPhase.Finished
     }
 
     fun fail() {
-        run = null
+        stop()
         phase = PlaybackPhase.Failed
     }
 }
@@ -84,13 +96,17 @@ internal class ProgramPlaybackSystem : System() {
 internal class BurstFirework(
     private val owner: Entity,
     private val drawOrderGroup: DrawOrderGroup? = null,
+    private val deck: FireworkField? = null,
 ) : Component(), AutoCloseable {
     private var shot = DefaultShot
     private var mesh = AnimatedFireworkMesh(owner, ProgramPointCount, shot, drawOrderGroup).apply { setVisible(false) }
     private var pointSizeScale = 1f
     private var age = FireworkTiming.ShotSeconds
+    private var awaitingFirstFrame = false
+    private var soundEnabled = true
+    private var audio: FireworkAudio? = null
 
-    fun play(selectedShot: ProgramShot = DefaultShot) {
+    fun play(selectedShot: ProgramShot = DefaultShot, withSound: Boolean = true) {
         if (selectedShot != shot) {
             val nextMesh = AnimatedFireworkMesh(owner, ProgramPointCount, selectedShot, drawOrderGroup).apply {
                 setPointSizeScale(pointSizeScale)
@@ -100,13 +116,27 @@ internal class BurstFirework(
             mesh = nextMesh
         }
         age = 0f
-        mesh.setVisible(mesh.update(age, 0))
+        deck?.lightAtLaunch(this, shot)
+        audio?.stop()
+        if (withSound && soundEnabled) {
+            val sound = audio ?: FireworkAudio(owner, "single").also { audio = it }
+            sound.start(shot, true)
+        }
+        awaitingFirstFrame = mesh.update(age, 0) != MeshWrite.Updated
+        mesh.setVisible(!awaitingFirstFrame)
         Log.i("YanheBurst", "launch shape=${shot.shape} palette=${shot.palette} seed=${shot.seed}")
     }
 
     fun stop() {
         age = FireworkTiming.ShotSeconds
+        deck?.clearLight(this)
         mesh.setVisible(false)
+        audio?.stop()
+    }
+
+    fun setSoundEnabled(enabled: Boolean) {
+        soundEnabled = enabled
+        if (!enabled) audio?.stop()
     }
 
     fun setPointSizeScale(scale: Float) {
@@ -115,12 +145,27 @@ internal class BurstFirework(
     }
 
     fun advance(deltaSeconds: Float) {
+        audio?.update(deltaSeconds.coerceIn(0f, 0.1f), isPaused = false, soundEnabled = soundEnabled)
         if (age >= FireworkTiming.ShotSeconds) return
         age += deltaSeconds.coerceIn(0f, 0.1f)
-        if (age >= FireworkTiming.ShotSeconds || !mesh.update(age, 0)) stop()
+        deck?.updateLight(this, age)
+        val expired = age >= FireworkTiming.ShotSeconds
+        val write = if (expired) null else mesh.update(age, 0)
+        if (expired || write == MeshWrite.Failed) {
+            deck?.clearLight(this)
+            age = FireworkTiming.ShotSeconds
+            mesh.setVisible(false)
+        } else if (awaitingFirstFrame && write == MeshWrite.Updated) {
+            awaitingFirstFrame = false
+            mesh.setVisible(true)
+        }
     }
 
-    override fun close() = mesh.close()
+    override fun close() {
+        audio?.close()
+        audio = null
+        mesh.close()
+    }
 
     private companion object {
         val DefaultShot = ProgramShot(0, 0, BurstShape.Sphere, ShotPalette.Gold, LaunchPosition.Center, 238)
@@ -132,10 +177,13 @@ internal class ProgramRenderer(
     private val playback: ProgramPlayback,
     private val surface: String,
     private val drawOrderGroup: DrawOrderGroup? = null,
+    private val deck: FireworkField? = null,
 ) : Component(), AutoCloseable {
     private var preparedRun: ProgramClock? = null
     private val meshes = mutableMapOf<Int, AnimatedFireworkMesh>()
-    private var active: ProgramShot? = null
+    private var active = emptyList<ProgramShot>()
+    private var currentRound = emptyList<ProgramShot>()
+    private val visible = mutableSetOf<Int>()
     private var pointSizeScale = 1f
     private val audio = FireworkAudio(owner, surface)
 
@@ -149,46 +197,70 @@ internal class ProgramRenderer(
         try {
             if (run !== preparedRun) {
                 reset()
+                preparedRun = run
                 if (run != null) {
-                    for (shot in run.shots) {
-                        meshes[shot.id] = AnimatedFireworkMesh(owner, ProgramPointCount, shot, drawOrderGroup).apply {
-                            setPointSizeScale(pointSizeScale)
-                            setVisible(false)
-                        }
-                    }
+                    run.upcoming?.forEach(::prepare)
                     Log.i(Tag, "$surface start duration=${run.durationSeconds}")
                 }
-                preparedRun = run
             }
-            active?.let { shot ->
-                audio.update(
-                    age = ((run?.seconds ?: 0.0) - shot.seconds).toFloat(),
-                    isPaused = playback.phase == PlaybackPhase.Paused,
-                    soundEnabled = playback.soundEnabled,
-                )
-            }
+            audio.update(
+                deltaSeconds = deltaSeconds,
+                isPaused = playback.phase == PlaybackPhase.Paused,
+                soundEnabled = playback.soundEnabled,
+            )
             if (run == null || playback.phase != PlaybackPhase.Playing) return
-            run.advance(deltaSeconds) { shot ->
-                hideActive()
-                active = shot
-                meshes.getValue(shot.id).setVisible(true)
-                audio.start(shot, playback.soundEnabled)
-                Log.i(Tag, "$surface launch id=${shot.id} at=${shot.seconds} shape=${shot.shape} " +
-                    "palette=${shot.palette} position=${shot.position} seed=${shot.seed}")
-            }
-            active?.let { shot ->
-                val age = (run.seconds - shot.seconds).toFloat()
-                if (age >= FireworkTiming.ShotSeconds) {
-                    hideActive()
-                } else {
-                    val mesh = meshes.getValue(shot.id)
-                    check(mesh.update(age, 0)) { "Program mesh update was rejected" }
+            run.advanceTimed(deltaSeconds, { round ->
+                // A legal 3 s gap leaves 526 ms of embers during the next lift.
+                // Retain only still-live shots, even when one frame crosses several rounds.
+                active = active.filter { old ->
+                    val live = run.seconds - old.launchTime < FireworkTiming.ShotSeconds
+                    if (!live) {
+                        meshes.remove(old.id)?.close()
+                        visible.remove(old.id)
+                    }
+                    live
+                } + round
+                currentRound = round
+                deck?.lightRound(this, round)
+            }) { shot ->
+                // A late update can cross two lifts. An older live tail is visual only.
+                val age = (run.seconds - shot.launchTime).toFloat()
+                if (age < FireworkTiming.ShotSeconds && shot in active) {
+                    prepare(shot)
+                    if (shot in currentRound) audio.startCue(currentRound, shot, playback.soundEnabled, age)
+                    Log.i(Tag, "$surface launch id=${shot.id} at=${shot.launchTime} shape=${shot.shape} " +
+                        "palette=${shot.palette} position=${shot.position} seed=${shot.seed}")
                 }
             }
+            if (active.isNotEmpty()) {
+                val elapsed = (run.seconds - currentRound.first().seconds).toFloat()
+                deck?.updateLight(this, elapsed)
+                for (shot in active) {
+                    val age = (run.seconds - shot.launchTime).toFloat()
+                    if (age < 0f) continue
+                    if (age >= FireworkTiming.ShotSeconds) {
+                        meshes.remove(shot.id)?.close()
+                        continue
+                    }
+                    val mesh = meshes.getValue(shot.id)
+                    when (mesh.update(FireworkTiming.visualAge(age, shot.launchTime), 0)) {
+                        MeshWrite.Updated -> if (visible.add(shot.id)) mesh.setVisible(true)
+                        MeshWrite.Deferred -> Unit
+                        MeshWrite.Failed -> error("Consecutive program mesh writes were rejected")
+                    }
+                }
+                if (active.all { run.seconds - it.launchTime >= FireworkTiming.ShotSeconds }) hideActive()
+            }
+            // Prepare one future mesh per frame instead of allocating an entire long show.
+            run.upcoming?.firstOrNull { it.id !in meshes }?.let(::prepare)
+            deck?.updateSmoke(this, run.launchOrder, run.seconds.toFloat(), run.durationSeconds.toFloat())
             playback.update(run)
             if (run.finished) {
+                deck?.clearLight(this)
                 Log.i(Tag, "$surface complete duration=${run.durationSeconds}")
-                reset()
+                hideActive()
+                meshes.values.forEach { it.close() }
+                meshes.clear()
                 preparedRun = run
             }
         } catch (error: Exception) {
@@ -198,15 +270,28 @@ internal class ProgramRenderer(
         }
     }
 
+    private fun prepare(shot: ProgramShot) {
+        if (shot.id in meshes) return
+        val mesh = AnimatedFireworkMesh(owner, ProgramPointCount, shot, drawOrderGroup,
+            reflected = preparedRun?.reflectedIds?.contains(shot.id) == true)
+        meshes[shot.id] = mesh
+        mesh.setPointSizeScale(pointSizeScale)
+        mesh.setVisible(false)
+    }
+
     private fun hideActive() {
-        audio.stop()
-        active?.let { meshes.getValue(it.id).setVisible(false) }
-        active = null
+        for (shot in active) meshes.remove(shot.id)?.close()
+        visible.clear()
+        active = emptyList()
+        currentRound = emptyList()
     }
 
     fun reset() {
+        deck?.clearLight(this)
         audio.stop()
-        active = null
+        visible.clear()
+        active = emptyList()
+        currentRound = emptyList()
         preparedRun = null
         meshes.values.forEach { it.close() }
         meshes.clear()
@@ -222,13 +307,58 @@ internal class ProgramRenderer(
     }
 }
 
+// SDK 6.2.8 registers a System by class, across both window compositions.
+// The volume can dispose *after* the Stage enters. Release only the last reference.
+internal class PlaybackRegistration(private val start: () -> Unit, private val stop: () -> Unit) {
+    private var owners = 0
+
+    @Synchronized fun acquire() {
+        if (owners == 0) start()
+        owners++
+    }
+
+    @Synchronized fun release() {
+        check(owners > 0)
+        if (--owners == 0) stop()
+    }
+}
+
+private val playbackRegistration = PlaybackRegistration(
+    { registerSystem<ProgramPlaybackSystem>() },
+    { unregisterSystem<ProgramPlaybackSystem>() },
+)
+
 @Composable
 internal fun ProgramPlaybackEffect(enabled: Boolean) {
     if (enabled) {
         DisposableEffect(Unit) {
-            registerSystem<ProgramPlaybackSystem>()
-            onDispose { unregisterSystem<ProgramPlaybackSystem>() }
+            playbackRegistration.acquire()
+            onDispose { playbackRegistration.release() }
         }
+    }
+}
+
+@Composable
+internal fun PlaybackButton(playback: ProgramPlayback, enabled: Boolean, modifier: Modifier = Modifier,
+    onPlay: () -> Unit) {
+    val phase = playback.phase
+    val action = when (phase) {
+        PlaybackPhase.Playing -> R.string.program_pause
+        PlaybackPhase.Paused -> R.string.program_resume
+        PlaybackPhase.Finished -> R.string.program_replay
+        else -> R.string.program_play
+    }
+    Button(
+        modifier = modifier,
+        enabled = enabled,
+        onClick = {
+            when (phase) {
+                PlaybackPhase.Playing, PlaybackPhase.Paused -> playback.togglePause()
+                else -> onPlay()
+            }
+        },
+    ) {
+        Text(stringResource(action))
     }
 }
 
@@ -239,37 +369,20 @@ internal fun ProgramPlaybackControls(
     enabled: Boolean = true,
     onPlay: () -> Unit,
 ) {
-    val phase = playback.phase
-    val action = when (phase) {
-        PlaybackPhase.Playing -> R.string.program_pause
-        PlaybackPhase.Paused -> R.string.program_resume
-        PlaybackPhase.Finished -> R.string.program_replay
-        else -> R.string.program_play
-    }
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-        Button(
-            enabled = enabled,
-            onClick = {
-                when (phase) {
-                    PlaybackPhase.Playing, PlaybackPhase.Paused -> playback.togglePause()
-                    else -> onPlay()
-                }
-            },
-        ) {
-            Text(stringResource(action))
-        }
+        PlaybackButton(playback, enabled, onPlay = onPlay)
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
                 stringResource(R.string.program_elapsed, playback.seconds, playback.run?.durationSeconds ?: program.durationSeconds),
                 color = PicoTheme.colorScheme.labelPrimary,
                 style = PicoTheme.typography.bodyMedium,
             )
-            if (phase == PlaybackPhase.Failed) {
+            if (playback.phase == PlaybackPhase.Failed) {
                 Text(stringResource(R.string.program_failed), color = PicoTheme.colorScheme.labelPrimary)
             }
         }
         ToggleButton(
-            checked = playback.soundEnabled,
+            size = ButtonDefaults.Regular, checked = playback.soundEnabled,
             enabled = enabled,
             onCheckedChange = { playback.soundEnabled = it },
         ) {

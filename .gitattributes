@@ -1,0 +1,2 @@
+# Preserve the exact ZIP inputs and their original line endings.
+distribution/model/* -text whitespace=cr-at-eol

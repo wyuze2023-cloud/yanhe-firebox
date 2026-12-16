@@ -1,0 +1,1327 @@
+{
+  "generator": "Original synthesis, revision 13. Retimed ascent and secondary bursts, with R12 mix levels and unchanged handheld clips.",
+  "sample_rate": 48000,
+  "channels": 1,
+  "seed": 238617937,
+  "event_seconds_after_burst": {
+    "double_peony": [
+      0.672
+    ],
+    "crossette": [
+      0.696,
+      0.756,
+      0.816,
+      0.8759999999999999
+    ],
+    "crackling": [
+      0.552,
+      0.7080000000000001,
+      0.8640000000000001,
+      1.02,
+      1.1760000000000002
+    ]
+  },
+  "programme_mix": [
+    {
+      "file": "firework-low.wav",
+      "name": "Peony",
+      "profile": 0,
+      "pitch_cents": -50,
+      "linear_mix_gain": 0.636357391,
+      "flight_030_055_rms_dbfs": -35.204,
+      "report_first50ms_rms_dbfs": -16.698,
+      "report_first100ms_rms_dbfs": -19.127,
+      "measurement_domain": "Floating-point final mix before PCM16 quantization"
+    },
+    {
+      "file": "firework.wav",
+      "name": "Peony",
+      "profile": 0,
+      "pitch_cents": 0,
+      "linear_mix_gain": 0.634988658,
+      "flight_030_055_rms_dbfs": -35.22,
+      "report_first50ms_rms_dbfs": -16.783,
+      "report_first100ms_rms_dbfs": -19.197,
+      "measurement_domain": "Floating-point final mix before PCM16 quantization"
+    },
+    {
+      "file": "firework-high.wav",
+      "name": "Peony",
+      "profile": 0,
+      "pitch_cents": 50,
+      "linear_mix_gain": 0.631293431,
+      "flight_030_055_rms_dbfs": -35.273,
+      "report_first50ms_rms_dbfs": -16.983,
+      "report_first100ms_rms_dbfs": -19.402,
+      "measurement_domain": "Floating-point final mix before PCM16 quantization"
+    },
+    {
+      "file": "firework-2-low.wav",
+      "name": "Willow",
+      "profile": 1,
+      "pitch_cents": -50,
+      "linear_mix_gain": 0.64155827,
+      "flight_030_055_rms_dbfs": -35.593,
+      "report_first50ms_rms_dbfs": -14.737,
+      "report_first100ms_rms_dbfs": -16.976,
+      "measurement_domain": "Floating-point final mix before PCM16 quantization"
+    },
+    {
+      "file": "firework-2.wav",
+      "name": "Willow",
+      "profile": 1,
+      "pitch_cents": 0,
+      "linear_mix_gain": 0.637639408,
+      "flight_030_055_rms_dbfs": -35.63,
+      "report_first50ms_rms_dbfs": -14.886,
+      "report_first100ms_rms_dbfs": -17.094,
+      "measurement_domain": "Floating-point final mix before PCM16 quantization"
+    },
+    {
+      "file": "firework-2-high.wav",
+      "name": "Willow",
+      "profile": 1,
+      "pitch_cents": 50,
+      "linear_mix_gain": 0.636579962,
+      "flight_030_055_rms_dbfs": -35.625,
+      "report_first50ms_rms_dbfs": -15.008,
+      "report_first100ms_rms_dbfs": -17.2,
+      "measurement_domain": "Floating-point final mix before PCM16 quantization"
+    },
+    {
+      "file": "firework-3-low.wav",
+      "name": "Chrysanthemum",
+      "profile": 2,
+      "pitch_cents": -50,
+      "linear_mix_gain": 0.831561011,
+      "flight_030_055_rms_dbfs": -32.776,
+      "report_first50ms_rms_dbfs": -14.833,
+      "report_first100ms_rms_dbfs": -17.27,
+      "measurement_domain": "Floating-point final mix before PCM16 quantization"
+    },
+    {
+      "file": "firework-3.wav",
+      "name": "Chrysanthemum",
+      "profile": 2,
+      "pitch_cents": 0,
+      "linear_mix_gain": 0.828216287,
+      "flight_030_055_rms_dbfs": -32.826,
+      "report_first50ms_rms_dbfs": -14.858,
+      "report_first100ms_rms_dbfs": -17.332,
+      "measurement_domain": "Floating-point final mix before PCM16 quantization"
+    },
+    {
+      "file": "firework-3-high.wav",
+      "name": "Chrysanthemum",
+      "profile": 2,
+      "pitch_cents": 50,
+      "linear_mix_gain": 0.829931186,
+      "flight_030_055_rms_dbfs": -32.821,
+      "report_first50ms_rms_dbfs": -14.93,
+      "report_first100ms_rms_dbfs": -17.482,
+      "measurement_domain": "Floating-point final mix before PCM16 quantization"
+    },
+    {
+      "file": "firework-4-low.wav",
+      "name": "Halo",
+      "profile": 3,
+      "pitch_cents": -50,
+      "linear_mix_gain": 0.733669449,
+      "flight_030_055_rms_dbfs": -34.191,
+      "report_first50ms_rms_dbfs": -15.291,
+      "report_first100ms_rms_dbfs": -17.671,
+      "measurement_domain": "Floating-point final mix before PCM16 quantization"
+    },
+    {
+      "file": "firework-4.wav",
+      "name": "Halo",
+      "profile": 3,
+      "pitch_cents": 0,
+      "linear_mix_gain": 0.753545775,
+      "flight_030_055_rms_dbfs": -33.956,
+      "report_first50ms_rms_dbfs": -15.181,
+      "report_first100ms_rms_dbfs": -17.532,
+      "measurement_domain": "Floating-point final mix before PCM16 quantization"
+    },
+    {
+      "file": "firework-4-high.wav",
+      "name": "Halo",
+      "profile": 3,
+      "pitch_cents": 50,
+      "linear_mix_gain": 0.734581379,
+      "flight_030_055_rms_dbfs": -34.181,
+      "report_first50ms_rms_dbfs": -15.547,
+      "report_first100ms_rms_dbfs": -17.908,
+      "measurement_domain": "Floating-point final mix before PCM16 quantization"
+    },
+    {
+      "file": "firework-5-low.wav",
+      "name": "Double peony",
+      "profile": 4,
+      "pitch_cents": -50,
+      "linear_mix_gain": 0.748725525,
+      "flight_030_055_rms_dbfs": -34.223,
+      "report_first50ms_rms_dbfs": -14.657,
+      "report_first100ms_rms_dbfs": -16.989,
+      "measurement_domain": "Floating-point final mix before PCM16 quantization"
+    },
+    {
+      "file": "firework-5.wav",
+      "name": "Double peony",
+      "profile": 4,
+      "pitch_cents": 0,
+      "linear_mix_gain": 0.750480176,
+      "flight_030_055_rms_dbfs": -34.205,
+      "report_first50ms_rms_dbfs": -14.608,
+      "report_first100ms_rms_dbfs": -17.058,
+      "measurement_domain": "Floating-point final mix before PCM16 quantization"
+    },
+    {
+      "file": "firework-5-high.wav",
+      "name": "Double peony",
+      "profile": 4,
+      "pitch_cents": 50,
+      "linear_mix_gain": 0.753033071,
+      "flight_030_055_rms_dbfs": -34.174,
+      "report_first50ms_rms_dbfs": -14.635,
+      "report_first100ms_rms_dbfs": -17.109,
+      "measurement_domain": "Floating-point final mix before PCM16 quantization"
+    },
+    {
+      "file": "firework-6-low.wav",
+      "name": "Crossette",
+      "profile": 5,
+      "pitch_cents": -50,
+      "linear_mix_gain": 0.784496982,
+      "flight_030_055_rms_dbfs": -33.412,
+      "report_first50ms_rms_dbfs": -14.735,
+      "report_first100ms_rms_dbfs": -17.279,
+      "measurement_domain": "Floating-point final mix before PCM16 quantization"
+    },
+    {
+      "file": "firework-6.wav",
+      "name": "Crossette",
+      "profile": 5,
+      "pitch_cents": 0,
+      "linear_mix_gain": 0.790233235,
+      "flight_030_055_rms_dbfs": -33.344,
+      "report_first50ms_rms_dbfs": -14.801,
+      "report_first100ms_rms_dbfs": -17.457,
+      "measurement_domain": "Floating-point final mix before PCM16 quantization"
+    },
+    {
+      "file": "firework-6-high.wav",
+      "name": "Crossette",
+      "profile": 5,
+      "pitch_cents": 50,
+      "linear_mix_gain": 0.789793347,
+      "flight_030_055_rms_dbfs": -33.344,
+      "report_first50ms_rms_dbfs": -14.968,
+      "report_first100ms_rms_dbfs": -17.532,
+      "measurement_domain": "Floating-point final mix before PCM16 quantization"
+    },
+    {
+      "file": "firework-7-low.wav",
+      "name": "Crackling",
+      "profile": 6,
+      "pitch_cents": -50,
+      "linear_mix_gain": 0.821968373,
+      "flight_030_055_rms_dbfs": -33.62,
+      "report_first50ms_rms_dbfs": -15.414,
+      "report_first100ms_rms_dbfs": -17.802,
+      "measurement_domain": "Floating-point final mix before PCM16 quantization"
+    },
+    {
+      "file": "firework-7.wav",
+      "name": "Crackling",
+      "profile": 6,
+      "pitch_cents": 0,
+      "linear_mix_gain": 0.823063236,
+      "flight_030_055_rms_dbfs": -33.6,
+      "report_first50ms_rms_dbfs": -15.54,
+      "report_first100ms_rms_dbfs": -17.957,
+      "measurement_domain": "Floating-point final mix before PCM16 quantization"
+    },
+    {
+      "file": "firework-7-high.wav",
+      "name": "Crackling",
+      "profile": 6,
+      "pitch_cents": 50,
+      "linear_mix_gain": 0.81890933,
+      "flight_030_055_rms_dbfs": -33.643,
+      "report_first50ms_rms_dbfs": -15.683,
+      "report_first100ms_rms_dbfs": -18.15,
+      "measurement_domain": "Floating-point final mix before PCM16 quantization"
+    },
+    {
+      "file": "firework-8-low.wav",
+      "name": "Palm",
+      "profile": 7,
+      "pitch_cents": -50,
+      "linear_mix_gain": 0.635717333,
+      "flight_030_055_rms_dbfs": -35.915,
+      "report_first50ms_rms_dbfs": -16.033,
+      "report_first100ms_rms_dbfs": -18.436,
+      "measurement_domain": "Floating-point final mix before PCM16 quantization"
+    },
+    {
+      "file": "firework-8.wav",
+      "name": "Palm",
+      "profile": 7,
+      "pitch_cents": 0,
+      "linear_mix_gain": 0.640338504,
+      "flight_030_055_rms_dbfs": -35.849,
+      "report_first50ms_rms_dbfs": -16.034,
+      "report_first100ms_rms_dbfs": -18.257,
+      "measurement_domain": "Floating-point final mix before PCM16 quantization"
+    },
+    {
+      "file": "firework-8-high.wav",
+      "name": "Palm",
+      "profile": 7,
+      "pitch_cents": 50,
+      "linear_mix_gain": 0.636601975,
+      "flight_030_055_rms_dbfs": -35.892,
+      "report_first50ms_rms_dbfs": -16.282,
+      "report_first100ms_rms_dbfs": -18.641,
+      "measurement_domain": "Floating-point final mix before PCM16 quantization"
+    }
+  ],
+  "ascent_mix": {
+    "seconds": 0.85,
+    "level": 0.78,
+    "objects": [
+      {
+        "file": "ascent-1-low.wav",
+        "style": 0,
+        "name": "\u67d4\u54e8\u4e0a\u626c",
+        "pitch_cents": -50
+      },
+      {
+        "file": "ascent-1.wav",
+        "style": 0,
+        "name": "\u67d4\u54e8\u4e0a\u626c",
+        "pitch_cents": 0
+      },
+      {
+        "file": "ascent-1-high.wav",
+        "style": 0,
+        "name": "\u67d4\u54e8\u4e0a\u626c",
+        "pitch_cents": 50
+      },
+      {
+        "file": "ascent-2-low.wav",
+        "style": 1,
+        "name": "\u53cc\u54e8\u63a5\u529b",
+        "pitch_cents": -50
+      },
+      {
+        "file": "ascent-2.wav",
+        "style": 1,
+        "name": "\u53cc\u54e8\u63a5\u529b",
+        "pitch_cents": 0
+      },
+      {
+        "file": "ascent-2-high.wav",
+        "style": 1,
+        "name": "\u53cc\u54e8\u63a5\u529b",
+        "pitch_cents": 50
+      },
+      {
+        "file": "ascent-3-low.wav",
+        "style": 2,
+        "name": "\u4f4e\u98ce\u7834\u7a7a",
+        "pitch_cents": -50
+      },
+      {
+        "file": "ascent-3.wav",
+        "style": 2,
+        "name": "\u4f4e\u98ce\u7834\u7a7a",
+        "pitch_cents": 0
+      },
+      {
+        "file": "ascent-3-high.wav",
+        "style": 2,
+        "name": "\u4f4e\u98ce\u7834\u7a7a",
+        "pitch_cents": 50
+      },
+      {
+        "file": "ascent-4-low.wav",
+        "style": 3,
+        "name": "\u788e\u661f\u8fde\u8df3",
+        "pitch_cents": -50
+      },
+      {
+        "file": "ascent-4.wav",
+        "style": 3,
+        "name": "\u788e\u661f\u8fde\u8df3",
+        "pitch_cents": 0
+      },
+      {
+        "file": "ascent-4-high.wav",
+        "style": 3,
+        "name": "\u788e\u661f\u8fde\u8df3",
+        "pitch_cents": 50
+      },
+      {
+        "file": "ascent-5-low.wav",
+        "style": 4,
+        "name": "\u77ed\u54e8\u51b2\u9876",
+        "pitch_cents": -50
+      },
+      {
+        "file": "ascent-5.wav",
+        "style": 4,
+        "name": "\u77ed\u54e8\u51b2\u9876",
+        "pitch_cents": 0
+      },
+      {
+        "file": "ascent-5-high.wav",
+        "style": 4,
+        "name": "\u77ed\u54e8\u51b2\u9876",
+        "pitch_cents": 50
+      },
+      {
+        "file": "ascent-6-low.wav",
+        "style": 5,
+        "name": "\u56de\u65cb\u5c3e\u97f3",
+        "pitch_cents": -50
+      },
+      {
+        "file": "ascent-6.wav",
+        "style": 5,
+        "name": "\u56de\u65cb\u5c3e\u97f3",
+        "pitch_cents": 0
+      },
+      {
+        "file": "ascent-6-high.wav",
+        "style": 5,
+        "name": "\u56de\u65cb\u5c3e\u97f3",
+        "pitch_cents": 50
+      }
+    ]
+  },
+  "spatial_mix": {
+    "main_level": 0.78,
+    "ember_level": 0.58,
+    "near_level": 0.25,
+    "far_level": 0.72,
+    "ember_seconds": 2.6,
+    "objects": [
+      {
+        "profile": 0,
+        "lane": 1,
+        "file": "ember-1-1.wav"
+      },
+      {
+        "profile": 0,
+        "lane": 2,
+        "file": "ember-1-2.wav"
+      },
+      {
+        "profile": 0,
+        "lane": 3,
+        "file": "near-1.wav"
+      },
+      {
+        "profile": 0,
+        "lane": 4,
+        "file": "far-1.wav"
+      },
+      {
+        "profile": 1,
+        "lane": 1,
+        "file": "ember-2-1.wav"
+      },
+      {
+        "profile": 1,
+        "lane": 2,
+        "file": "ember-2-2.wav"
+      },
+      {
+        "profile": 1,
+        "lane": 3,
+        "file": "near-2.wav"
+      },
+      {
+        "profile": 1,
+        "lane": 4,
+        "file": "far-2.wav"
+      },
+      {
+        "profile": 2,
+        "lane": 1,
+        "file": "ember-3-1.wav"
+      },
+      {
+        "profile": 2,
+        "lane": 2,
+        "file": "ember-3-2.wav"
+      },
+      {
+        "profile": 2,
+        "lane": 3,
+        "file": "near-3.wav"
+      },
+      {
+        "profile": 2,
+        "lane": 4,
+        "file": "far-3.wav"
+      },
+      {
+        "profile": 3,
+        "lane": 1,
+        "file": "ember-4-1.wav"
+      },
+      {
+        "profile": 3,
+        "lane": 2,
+        "file": "ember-4-2.wav"
+      },
+      {
+        "profile": 3,
+        "lane": 3,
+        "file": "near-4.wav"
+      },
+      {
+        "profile": 3,
+        "lane": 4,
+        "file": "far-4.wav"
+      },
+      {
+        "profile": 4,
+        "lane": 1,
+        "file": "ember-5-1.wav"
+      },
+      {
+        "profile": 4,
+        "lane": 2,
+        "file": "ember-5-2.wav"
+      },
+      {
+        "profile": 4,
+        "lane": 3,
+        "file": "near-1.wav"
+      },
+      {
+        "profile": 4,
+        "lane": 4,
+        "file": "far-5.wav"
+      },
+      {
+        "profile": 5,
+        "lane": 1,
+        "file": "ember-6-1.wav"
+      },
+      {
+        "profile": 5,
+        "lane": 2,
+        "file": "ember-6-2.wav"
+      },
+      {
+        "profile": 5,
+        "lane": 3,
+        "file": "near-3.wav"
+      },
+      {
+        "profile": 5,
+        "lane": 4,
+        "file": "far-6.wav"
+      },
+      {
+        "profile": 6,
+        "lane": 1,
+        "file": "ember-7-1.wav"
+      },
+      {
+        "profile": 6,
+        "lane": 2,
+        "file": "ember-7-2.wav"
+      },
+      {
+        "profile": 6,
+        "lane": 3,
+        "file": "near-3.wav"
+      },
+      {
+        "profile": 6,
+        "lane": 4,
+        "file": "far-7.wav"
+      },
+      {
+        "profile": 7,
+        "lane": 1,
+        "file": "ember-8-1.wav"
+      },
+      {
+        "profile": 7,
+        "lane": 2,
+        "file": "ember-8-2.wav"
+      },
+      {
+        "profile": 7,
+        "lane": 3,
+        "file": "near-2.wav"
+      },
+      {
+        "profile": 7,
+        "lane": 4,
+        "file": "far-8.wav"
+      }
+    ]
+  },
+  "handheld_generation": "Existing WAV bytes preserved",
+  "pcm_bytes": 16310400,
+  "assets": [
+    {
+      "file": "firework-low.wav",
+      "seconds": 2.6,
+      "sample_peak_dbfs": -2.27,
+      "estimated_true_peak_dbtp": -2.216,
+      "rms_dbfs": -32.286,
+      "loop": false,
+      "boundary_step": null,
+      "sha256": "c1e204507ba40767f676d8009ca1eb3dc8c5e0009267c2d10ab85f662d587939"
+    },
+    {
+      "file": "firework.wav",
+      "seconds": 2.6,
+      "sample_peak_dbfs": -2.27,
+      "estimated_true_peak_dbtp": -2.216,
+      "rms_dbfs": -32.322,
+      "loop": false,
+      "boundary_step": null,
+      "sha256": "2b46d8b2cf49630299ad08738624ce1c1bad27fa46e040bb472995ec2dd4a5e9"
+    },
+    {
+      "file": "firework-high.wav",
+      "seconds": 2.6,
+      "sample_peak_dbfs": -2.27,
+      "estimated_true_peak_dbtp": -2.257,
+      "rms_dbfs": -32.586,
+      "loop": false,
+      "boundary_step": null,
+      "sha256": "826afd6bc5564f8f84110a182e169d0132836bff08ce4c70e866ab593ef9ddca"
+    },
+    {
+      "file": "firework-2-low.wav",
+      "seconds": 2.6,
+      "sample_peak_dbfs": -2.27,
+      "estimated_true_peak_dbtp": -2.23,
+      "rms_dbfs": -30.247,
+      "loop": false,
+      "boundary_step": null,
+      "sha256": "ecf3710b00cc1e667c6ac774a72ee842ec7cd0b3934936a59051998530b87f02"
+    },
+    {
+      "file": "firework-2.wav",
+      "seconds": 2.6,
+      "sample_peak_dbfs": -2.27,
+      "estimated_true_peak_dbtp": -2.265,
+      "rms_dbfs": -30.362,
+      "loop": false,
+      "boundary_step": null,
+      "sha256": "e8faba22b66976d65619635ca6fc47608880b5b00584c44af011e551e51763ff"
+    },
+    {
+      "file": "firework-2-high.wav",
+      "seconds": 2.6,
+      "sample_peak_dbfs": -2.27,
+      "estimated_true_peak_dbtp": -2.265,
+      "rms_dbfs": -30.507,
+      "loop": false,
+      "boundary_step": null,
+      "sha256": "a1c1feeee3e04a954b0192234ea1e0cdd83b4986aae843e89edc394dd1598cd8"
+    },
+    {
+      "file": "firework-3-low.wav",
+      "seconds": 2.6,
+      "sample_peak_dbfs": -2.27,
+      "estimated_true_peak_dbtp": -2.249,
+      "rms_dbfs": -30.318,
+      "loop": false,
+      "boundary_step": null,
+      "sha256": "f0ea4f44729df498af2bcdba3422d8e2f387e1ff752e48abc06e1efbc4ca7358"
+    },
+    {
+      "file": "firework-3.wav",
+      "seconds": 2.6,
+      "sample_peak_dbfs": -2.27,
+      "estimated_true_peak_dbtp": -2.265,
+      "rms_dbfs": -30.431,
+      "loop": false,
+      "boundary_step": null,
+      "sha256": "352056ac80ca11c917a1fe12a42c19838c29bb2bd354cdd4eda3821b4fc5854a"
+    },
+    {
+      "file": "firework-3-high.wav",
+      "seconds": 2.6,
+      "sample_peak_dbfs": -2.27,
+      "estimated_true_peak_dbtp": -2.232,
+      "rms_dbfs": -30.582,
+      "loop": false,
+      "boundary_step": null,
+      "sha256": "5132186ab63f43f3ad4a281279f8b695a9769f783dd6eea94026f42be945edaf"
+    },
+    {
+      "file": "firework-4-low.wav",
+      "seconds": 2.6,
+      "sample_peak_dbfs": -2.27,
+      "estimated_true_peak_dbtp": -2.265,
+      "rms_dbfs": -30.951,
+      "loop": false,
+      "boundary_step": null,
+      "sha256": "165f3f19ee1f7ac8d6e1d5e2631b9526ea0f349ad94e21f79b144e5902ef24c9"
+    },
+    {
+      "file": "firework-4.wav",
+      "seconds": 2.6,
+      "sample_peak_dbfs": -2.27,
+      "estimated_true_peak_dbtp": -2.027,
+      "rms_dbfs": -30.816,
+      "loop": false,
+      "boundary_step": null,
+      "sha256": "653aebcf8ac1b692717231f8f8dee46db47d29d5d6b2cd026f67df257e85257e"
+    },
+    {
+      "file": "firework-4-high.wav",
+      "seconds": 2.6,
+      "sample_peak_dbfs": -2.27,
+      "estimated_true_peak_dbtp": -2.227,
+      "rms_dbfs": -31.202,
+      "loop": false,
+      "boundary_step": null,
+      "sha256": "3beec34055c438ea9ec0b83bbde4e6406bce1c668f7c097f3adc661b25d3227b"
+    },
+    {
+      "file": "firework-5-low.wav",
+      "seconds": 2.6,
+      "sample_peak_dbfs": -2.27,
+      "estimated_true_peak_dbtp": -2.265,
+      "rms_dbfs": -29.353,
+      "loop": false,
+      "boundary_step": null,
+      "sha256": "90674d0a8ee8d9c8245358d335504e585e2b863fce60eecb7409e6605ff6a255"
+    },
+    {
+      "file": "firework-5.wav",
+      "seconds": 2.6,
+      "sample_peak_dbfs": -2.27,
+      "estimated_true_peak_dbtp": -2.235,
+      "rms_dbfs": -29.444,
+      "loop": false,
+      "boundary_step": null,
+      "sha256": "9298e4b06f3063291bce98169a4a0997e7d5e317e5d3993811f09f3d101f4d72"
+    },
+    {
+      "file": "firework-5-high.wav",
+      "seconds": 2.6,
+      "sample_peak_dbfs": -2.27,
+      "estimated_true_peak_dbtp": -2.208,
+      "rms_dbfs": -29.502,
+      "loop": false,
+      "boundary_step": null,
+      "sha256": "59afce571d796c81db3d659042d3e5b0bc9ee6061defc79e9e0fe07636be8797"
+    },
+    {
+      "file": "firework-6-low.wav",
+      "seconds": 2.6,
+      "sample_peak_dbfs": -2.27,
+      "estimated_true_peak_dbtp": -2.251,
+      "rms_dbfs": -30.233,
+      "loop": false,
+      "boundary_step": null,
+      "sha256": "06f5f93136fdc7f6fe16c97fb2c41eccac481c9348faafce59569ac256203f4d"
+    },
+    {
+      "file": "firework-6.wav",
+      "seconds": 2.6,
+      "sample_peak_dbfs": -2.27,
+      "estimated_true_peak_dbtp": -2.228,
+      "rms_dbfs": -30.442,
+      "loop": false,
+      "boundary_step": null,
+      "sha256": "3eb489a9cefe094bcd273017f231e9132c0d9c1772f71fb15696b8bf490a11e2"
+    },
+    {
+      "file": "firework-6-high.wav",
+      "seconds": 2.6,
+      "sample_peak_dbfs": -2.27,
+      "estimated_true_peak_dbtp": -2.265,
+      "rms_dbfs": -30.468,
+      "loop": false,
+      "boundary_step": null,
+      "sha256": "5f679fce416c5f9b070d4ea08b1ee02d8756873c82d61709a2f1f11a55526a76"
+    },
+    {
+      "file": "firework-7-low.wav",
+      "seconds": 2.6,
+      "sample_peak_dbfs": -2.27,
+      "estimated_true_peak_dbtp": -2.265,
+      "rms_dbfs": -30.628,
+      "loop": false,
+      "boundary_step": null,
+      "sha256": "cdca4345d13a031494753c5681252b2e73342eddd1ecaab9f663007306339471"
+    },
+    {
+      "file": "firework-7.wav",
+      "seconds": 2.6,
+      "sample_peak_dbfs": -2.27,
+      "estimated_true_peak_dbtp": -2.242,
+      "rms_dbfs": -30.809,
+      "loop": false,
+      "boundary_step": null,
+      "sha256": "702f0261c6bdff881f989b592858ffeb33843631e681a6ba71c55bcf8438dfee"
+    },
+    {
+      "file": "firework-7-high.wav",
+      "seconds": 2.6,
+      "sample_peak_dbfs": -2.27,
+      "estimated_true_peak_dbtp": -2.265,
+      "rms_dbfs": -30.97,
+      "loop": false,
+      "boundary_step": null,
+      "sha256": "f3bf42662798a175144837087595380b4f638d3d73e306ea7a2b6fdd77e53227"
+    },
+    {
+      "file": "firework-8-low.wav",
+      "seconds": 2.6,
+      "sample_peak_dbfs": -2.27,
+      "estimated_true_peak_dbtp": -2.254,
+      "rms_dbfs": -31.583,
+      "loop": false,
+      "boundary_step": null,
+      "sha256": "ad954ea4b6b55104fc32ec428b6502e7ef6073e387e99d92a251508ab98fb31b"
+    },
+    {
+      "file": "firework-8.wav",
+      "seconds": 2.6,
+      "sample_peak_dbfs": -2.27,
+      "estimated_true_peak_dbtp": -2.203,
+      "rms_dbfs": -31.44,
+      "loop": false,
+      "boundary_step": null,
+      "sha256": "a854b60a7a08964645f6b2b3d87b3840964d48d85877b217267ab5489af4f396"
+    },
+    {
+      "file": "firework-8-high.wav",
+      "seconds": 2.6,
+      "sample_peak_dbfs": -2.27,
+      "estimated_true_peak_dbtp": -2.265,
+      "rms_dbfs": -31.831,
+      "loop": false,
+      "boundary_step": null,
+      "sha256": "9b49e588a6e7c6778ac2b46e582935af09a5268b706ca669e28263956c494c99"
+    },
+    {
+      "file": "ember-1-1.wav",
+      "seconds": 2.6,
+      "sample_peak_dbfs": -19.41,
+      "estimated_true_peak_dbtp": -19.389,
+      "rms_dbfs": -42.098,
+      "loop": false,
+      "boundary_step": null,
+      "sha256": "22861de23c3db134eff85b6b72d03ebbf36a69fb24b91d88132157005dd7468c"
+    },
+    {
+      "file": "ember-1-2.wav",
+      "seconds": 2.6,
+      "sample_peak_dbfs": -16.67,
+      "estimated_true_peak_dbtp": -16.646,
+      "rms_dbfs": -42.484,
+      "loop": false,
+      "boundary_step": null,
+      "sha256": "293abc1987a319e1758d433c4b65ceea979e9ea76de7d9e9b3b6a5dd86535ab1"
+    },
+    {
+      "file": "near-1.wav",
+      "seconds": 2.6,
+      "sample_peak_dbfs": -17.176,
+      "estimated_true_peak_dbtp": -17.17,
+      "rms_dbfs": -40.251,
+      "loop": false,
+      "boundary_step": null,
+      "sha256": "ea8a33f50a10d6515548a7c9c99c25cf3baed6fc1229c257a37cec3f238b556b"
+    },
+    {
+      "file": "far-1.wav",
+      "seconds": 2.6,
+      "sample_peak_dbfs": -18.196,
+      "estimated_true_peak_dbtp": -18.191,
+      "rms_dbfs": -39.208,
+      "loop": false,
+      "boundary_step": null,
+      "sha256": "01f2ede7a4cfcc0d36e0faf0deee1571ffcb8852520974243cde241f287ee128"
+    },
+    {
+      "file": "ember-2-1.wav",
+      "seconds": 2.6,
+      "sample_peak_dbfs": -17.458,
+      "estimated_true_peak_dbtp": -17.452,
+      "rms_dbfs": -40.037,
+      "loop": false,
+      "boundary_step": null,
+      "sha256": "99eaa62d6e5ec864c8b358cdea997ef0a23619dca764c88792046be95589107b"
+    },
+    {
+      "file": "ember-2-2.wav",
+      "seconds": 2.6,
+      "sample_peak_dbfs": -18.555,
+      "estimated_true_peak_dbtp": -18.549,
+      "rms_dbfs": -40.924,
+      "loop": false,
+      "boundary_step": null,
+      "sha256": "4d1de5d3da8a8ba929a12a319a70143b26c5a4a24612d7adb5890849520166ba"
+    },
+    {
+      "file": "near-2.wav",
+      "seconds": 2.6,
+      "sample_peak_dbfs": -14.732,
+      "estimated_true_peak_dbtp": -14.711,
+      "rms_dbfs": -40.383,
+      "loop": false,
+      "boundary_step": null,
+      "sha256": "ec8c25a954dcd5aa050589fec034e1bc81af9464bd879ff510cf89184d341b79"
+    },
+    {
+      "file": "far-2.wav",
+      "seconds": 2.6,
+      "sample_peak_dbfs": -18.06,
+      "estimated_true_peak_dbtp": -18.054,
+      "rms_dbfs": -37.559,
+      "loop": false,
+      "boundary_step": null,
+      "sha256": "934cc756f32c7bdc325798534c7b51da94bf7caf94784ad9bf47d5c2c83aa0a4"
+    },
+    {
+      "file": "ember-3-1.wav",
+      "seconds": 2.6,
+      "sample_peak_dbfs": -15.199,
+      "estimated_true_peak_dbtp": -15.183,
+      "rms_dbfs": -40.897,
+      "loop": false,
+      "boundary_step": null,
+      "sha256": "82e31272772cbe23ad91b45c5db16464f23fdd890dc4a099741bd3e74048c14d"
+    },
+    {
+      "file": "ember-3-2.wav",
+      "seconds": 2.6,
+      "sample_peak_dbfs": -18.022,
+      "estimated_true_peak_dbtp": -18.016,
+      "rms_dbfs": -41.644,
+      "loop": false,
+      "boundary_step": null,
+      "sha256": "60ee2c2493ec3be6f945e777ea3c5d6c7a2b62f1646612861c1d56ed3a8e944c"
+    },
+    {
+      "file": "near-3.wav",
+      "seconds": 2.6,
+      "sample_peak_dbfs": -15.873,
+      "estimated_true_peak_dbtp": -15.754,
+      "rms_dbfs": -40.633,
+      "loop": false,
+      "boundary_step": null,
+      "sha256": "f704fc3e70580f16319b9b3a0d74c10524f65bb783c276054624e29a20a2c244"
+    },
+    {
+      "file": "far-3.wav",
+      "seconds": 2.6,
+      "sample_peak_dbfs": -18.255,
+      "estimated_true_peak_dbtp": -18.248,
+      "rms_dbfs": -39.567,
+      "loop": false,
+      "boundary_step": null,
+      "sha256": "94e513cbc976a163264e581e33ca39d1927b8f0b0eeaa614977cd4aa06a5b0bb"
+    },
+    {
+      "file": "ember-4-1.wav",
+      "seconds": 2.6,
+      "sample_peak_dbfs": -15.461,
+      "estimated_true_peak_dbtp": -15.442,
+      "rms_dbfs": -41.698,
+      "loop": false,
+      "boundary_step": null,
+      "sha256": "03e44b9d0c8438902d482ee2f2e6a46f8fa30095e178cb93c7cd0079f2448249"
+    },
+    {
+      "file": "ember-4-2.wav",
+      "seconds": 2.6,
+      "sample_peak_dbfs": -18.53,
+      "estimated_true_peak_dbtp": -18.525,
+      "rms_dbfs": -42.901,
+      "loop": false,
+      "boundary_step": null,
+      "sha256": "ec01210e878219c982a2b33d7895c4e553b1d590b15a4f7c3dcf792e23736c07"
+    },
+    {
+      "file": "near-4.wav",
+      "seconds": 2.6,
+      "sample_peak_dbfs": -16.688,
+      "estimated_true_peak_dbtp": -16.649,
+      "rms_dbfs": -39.919,
+      "loop": false,
+      "boundary_step": null,
+      "sha256": "9bdd85a2cd1d7710a4315989ebabd07315b3e2c59857b963032a2f9e81545e46"
+    },
+    {
+      "file": "far-4.wav",
+      "seconds": 2.6,
+      "sample_peak_dbfs": -16.962,
+      "estimated_true_peak_dbtp": -16.956,
+      "rms_dbfs": -39.695,
+      "loop": false,
+      "boundary_step": null,
+      "sha256": "bbb7804cfca7e63284afdab0488d09be786fcfe2598689e14d9f1f9804dcb61b"
+    },
+    {
+      "file": "ember-5-1.wav",
+      "seconds": 2.6,
+      "sample_peak_dbfs": -15.685,
+      "estimated_true_peak_dbtp": -15.675,
+      "rms_dbfs": -39.28,
+      "loop": false,
+      "boundary_step": null,
+      "sha256": "63246f0f5bcaeb224cf0b7435b3eb1a58c7601969a6d2931018076ef8b44c60e"
+    },
+    {
+      "file": "ember-5-2.wav",
+      "seconds": 2.6,
+      "sample_peak_dbfs": -16.917,
+      "estimated_true_peak_dbtp": -16.912,
+      "rms_dbfs": -40.118,
+      "loop": false,
+      "boundary_step": null,
+      "sha256": "23df8cbeb0f03278bccaac711a22b1af19a843ec588827f0e46202d2628e253f"
+    },
+    {
+      "file": "far-5.wav",
+      "seconds": 2.6,
+      "sample_peak_dbfs": -19.176,
+      "estimated_true_peak_dbtp": -19.168,
+      "rms_dbfs": -38.07,
+      "loop": false,
+      "boundary_step": null,
+      "sha256": "b4b9e98a939d197767aad569239872d3ec019184ea4f88be64a820b2934a33e5"
+    },
+    {
+      "file": "ember-6-1.wav",
+      "seconds": 2.6,
+      "sample_peak_dbfs": -17.634,
+      "estimated_true_peak_dbtp": -17.623,
+      "rms_dbfs": -39.763,
+      "loop": false,
+      "boundary_step": null,
+      "sha256": "5ce9d7781c2662c9483644e703585c912fd449f1255063b0445769a245d6350c"
+    },
+    {
+      "file": "ember-6-2.wav",
+      "seconds": 2.6,
+      "sample_peak_dbfs": -17.45,
+      "estimated_true_peak_dbtp": -17.444,
+      "rms_dbfs": -40.501,
+      "loop": false,
+      "boundary_step": null,
+      "sha256": "4d23385f0eb1556dff924bb08a1cffc096ee2c1063210fd9d7c1f95e7730800d"
+    },
+    {
+      "file": "far-6.wav",
+      "seconds": 2.6,
+      "sample_peak_dbfs": -19.928,
+      "estimated_true_peak_dbtp": -19.923,
+      "rms_dbfs": -39.715,
+      "loop": false,
+      "boundary_step": null,
+      "sha256": "8dfbddfe16448a3d59782ba8904be1e3a26d6ee12cd99697b94fc201e074303a"
+    },
+    {
+      "file": "ember-7-1.wav",
+      "seconds": 2.6,
+      "sample_peak_dbfs": -16.828,
+      "estimated_true_peak_dbtp": -16.823,
+      "rms_dbfs": -41.13,
+      "loop": false,
+      "boundary_step": null,
+      "sha256": "7dda0197766eac074452ee232d3484f6c4feb49feb6c9e30e6f922780ee03955"
+    },
+    {
+      "file": "ember-7-2.wav",
+      "seconds": 2.6,
+      "sample_peak_dbfs": -17.902,
+      "estimated_true_peak_dbtp": -17.897,
+      "rms_dbfs": -42.038,
+      "loop": false,
+      "boundary_step": null,
+      "sha256": "b4f447f5a369f622be07930e60042f557fb06655fd2fb04a55569a8e1a01146b"
+    },
+    {
+      "file": "far-7.wav",
+      "seconds": 2.6,
+      "sample_peak_dbfs": -18.079,
+      "estimated_true_peak_dbtp": -18.071,
+      "rms_dbfs": -39.237,
+      "loop": false,
+      "boundary_step": null,
+      "sha256": "ad2b706299cb49a399398b16b70d8873f324fe3fc555b464215070bdd0cb8efc"
+    },
+    {
+      "file": "ember-8-1.wav",
+      "seconds": 2.6,
+      "sample_peak_dbfs": -15.42,
+      "estimated_true_peak_dbtp": -15.408,
+      "rms_dbfs": -40.095,
+      "loop": false,
+      "boundary_step": null,
+      "sha256": "82743ad5738587880ce15c7cc906ae73eb72f83584e64dddd84bf7492f684348"
+    },
+    {
+      "file": "ember-8-2.wav",
+      "seconds": 2.6,
+      "sample_peak_dbfs": -17.408,
+      "estimated_true_peak_dbtp": -17.395,
+      "rms_dbfs": -41.029,
+      "loop": false,
+      "boundary_step": null,
+      "sha256": "a5f3575f70ee82f810f5b54e5e0ec667de30b4cf8eb64643bef7210684edd37f"
+    },
+    {
+      "file": "far-8.wav",
+      "seconds": 2.6,
+      "sample_peak_dbfs": -17.216,
+      "estimated_true_peak_dbtp": -17.21,
+      "rms_dbfs": -37.884,
+      "loop": false,
+      "boundary_step": null,
+      "sha256": "aaaef5ddf5a04cd360facbb91119f2d42f639d0680063ecdd9f40cea7391a564"
+    },
+    {
+      "file": "ascent-1-low.wav",
+      "seconds": 0.85,
+      "sample_peak_dbfs": -20.816,
+      "estimated_true_peak_dbtp": -20.81,
+      "rms_dbfs": -36.708,
+      "loop": false,
+      "boundary_step": null,
+      "sha256": "a78cf185e6ed15925a97aac224bb6120b084f37029d41b935ec1805435c3fe0a"
+    },
+    {
+      "file": "ascent-1.wav",
+      "seconds": 0.85,
+      "sample_peak_dbfs": -20.816,
+      "estimated_true_peak_dbtp": -20.81,
+      "rms_dbfs": -36.834,
+      "loop": false,
+      "boundary_step": null,
+      "sha256": "814eb46c113c5d1615013db314cfa214b363733798d70836623c958418200af3"
+    },
+    {
+      "file": "ascent-1-high.wav",
+      "seconds": 0.85,
+      "sample_peak_dbfs": -20.828,
+      "estimated_true_peak_dbtp": -20.815,
+      "rms_dbfs": -36.959,
+      "loop": false,
+      "boundary_step": null,
+      "sha256": "e14b3e4762eff27499c4dcb79626d221bfd26857e0dcaf88a84bc7335a20dadb"
+    },
+    {
+      "file": "ascent-2-low.wav",
+      "seconds": 0.85,
+      "sample_peak_dbfs": -20.848,
+      "estimated_true_peak_dbtp": -20.842,
+      "rms_dbfs": -36.707,
+      "loop": false,
+      "boundary_step": null,
+      "sha256": "607f0bf4f7d5601da45e579be9a17c27dc8bfb111d7e82a768907086a7b9484e"
+    },
+    {
+      "file": "ascent-2.wav",
+      "seconds": 0.85,
+      "sample_peak_dbfs": -20.851,
+      "estimated_true_peak_dbtp": -20.845,
+      "rms_dbfs": -36.833,
+      "loop": false,
+      "boundary_step": null,
+      "sha256": "a8b3a90ccaf0f2927438f37c3b8b22cdefdca5e2adb1d58c16969ef3fcf4e219"
+    },
+    {
+      "file": "ascent-2-high.wav",
+      "seconds": 0.85,
+      "sample_peak_dbfs": -20.851,
+      "estimated_true_peak_dbtp": -20.844,
+      "rms_dbfs": -36.958,
+      "loop": false,
+      "boundary_step": null,
+      "sha256": "e75f83866b11056ec59cfdd5434bdd643409152518a855ba801906aac06ff533"
+    },
+    {
+      "file": "ascent-3-low.wav",
+      "seconds": 0.85,
+      "sample_peak_dbfs": -19.42,
+      "estimated_true_peak_dbtp": -19.415,
+      "rms_dbfs": -36.303,
+      "loop": false,
+      "boundary_step": null,
+      "sha256": "4503755f079c295db4ad961ae92eefae5bfdcce736d40ba6ab8ca92dba798947"
+    },
+    {
+      "file": "ascent-3.wav",
+      "seconds": 0.85,
+      "sample_peak_dbfs": -19.418,
+      "estimated_true_peak_dbtp": -19.412,
+      "rms_dbfs": -36.444,
+      "loop": false,
+      "boundary_step": null,
+      "sha256": "e368b320e783a2e69c7ac699fb7c542bedc94d5a05512fdfeafaa1f27e8f439e"
+    },
+    {
+      "file": "ascent-3-high.wav",
+      "seconds": 0.85,
+      "sample_peak_dbfs": -19.42,
+      "estimated_true_peak_dbtp": -19.415,
+      "rms_dbfs": -36.56,
+      "loop": false,
+      "boundary_step": null,
+      "sha256": "ae368ccb8b21fb7a0087547ada0f31c7fef07466b0034fab3a659c0ccb2f551a"
+    },
+    {
+      "file": "ascent-4-low.wav",
+      "seconds": 0.85,
+      "sample_peak_dbfs": -19.193,
+      "estimated_true_peak_dbtp": -19.187,
+      "rms_dbfs": -37.151,
+      "loop": false,
+      "boundary_step": null,
+      "sha256": "0feb3dbfae3a6eed8d35c01a21b0752dbeb5adfd80c5a4860d7b7e2e0c6b0117"
+    },
+    {
+      "file": "ascent-4.wav",
+      "seconds": 0.85,
+      "sample_peak_dbfs": -19.205,
+      "estimated_true_peak_dbtp": -19.193,
+      "rms_dbfs": -37.266,
+      "loop": false,
+      "boundary_step": null,
+      "sha256": "d3a296cf31b36932ee7160a2ba778a5b513b0ce54a61855d5e56960e74762c5b"
+    },
+    {
+      "file": "ascent-4-high.wav",
+      "seconds": 0.85,
+      "sample_peak_dbfs": -19.195,
+      "estimated_true_peak_dbtp": -19.189,
+      "rms_dbfs": -37.399,
+      "loop": false,
+      "boundary_step": null,
+      "sha256": "32a0d5d3b413315de90097c7c5431b94ed1d6eeaa77be67f191d6673418ced5a"
+    },
+    {
+      "file": "ascent-5-low.wav",
+      "seconds": 0.85,
+      "sample_peak_dbfs": -20.657,
+      "estimated_true_peak_dbtp": -20.652,
+      "rms_dbfs": -37.356,
+      "loop": false,
+      "boundary_step": null,
+      "sha256": "ed27c1379cd2ce581e6b08201ab8e84de1d59f551130d1c2d24b297a757ce61d"
+    },
+    {
+      "file": "ascent-5.wav",
+      "seconds": 0.85,
+      "sample_peak_dbfs": -20.666,
+      "estimated_true_peak_dbtp": -20.653,
+      "rms_dbfs": -37.481,
+      "loop": false,
+      "boundary_step": null,
+      "sha256": "0bf996219dfb26bf2ff39dda44c232c0681c63fbde427f1271bb7214617a7414"
+    },
+    {
+      "file": "ascent-5-high.wav",
+      "seconds": 0.85,
+      "sample_peak_dbfs": -20.68,
+      "estimated_true_peak_dbtp": -20.652,
+      "rms_dbfs": -37.607,
+      "loop": false,
+      "boundary_step": null,
+      "sha256": "8a199ff2d75f7cae4d933136dc97031b37fca0b91e8b7d8a2c79b66c63d5c99a"
+    },
+    {
+      "file": "ascent-6-low.wav",
+      "seconds": 0.85,
+      "sample_peak_dbfs": -20.518,
+      "estimated_true_peak_dbtp": -20.513,
+      "rms_dbfs": -36.886,
+      "loop": false,
+      "boundary_step": null,
+      "sha256": "9c0240a9ca2d7d0f781ae0392e60ae2bdf5d9b73b83244d5c86a4547c79b45b3"
+    },
+    {
+      "file": "ascent-6.wav",
+      "seconds": 0.85,
+      "sample_peak_dbfs": -20.518,
+      "estimated_true_peak_dbtp": -20.513,
+      "rms_dbfs": -37.011,
+      "loop": false,
+      "boundary_step": null,
+      "sha256": "f3576b8904ed1fd714b502eeee25cd4189b963309e941a6462054a20dfc01c26"
+    },
+    {
+      "file": "ascent-6-high.wav",
+      "seconds": 0.85,
+      "sample_peak_dbfs": -20.518,
+      "estimated_true_peak_dbtp": -20.513,
+      "rms_dbfs": -37.137,
+      "loop": false,
+      "boundary_step": null,
+      "sha256": "c93b17e5f11e1c57e7b89c1d261c9207fd9cac6fa05e7e345059a12e05356baf"
+    },
+    {
+      "file": "handheld_sparkle.wav",
+      "seconds": 4.4,
+      "sample_peak_dbfs": -3.35,
+      "estimated_true_peak_dbtp": -3.331,
+      "rms_dbfs": -20.019,
+      "loop": true,
+      "boundary_step": 0.040253,
+      "sha256": "b10eaa36b85c273e8794197f0b6d5ede8c95cb513e9492133b8f76fa9f245425"
+    },
+    {
+      "file": "handheld_flame.wav",
+      "seconds": 4.8,
+      "sample_peak_dbfs": -4.059,
+      "estimated_true_peak_dbtp": -4.038,
+      "rms_dbfs": -17.019,
+      "loop": true,
+      "boundary_step": 0.031006,
+      "sha256": "3b4aac55e283aadeb3b6579ab0c6cfbc45057335743e9a33bc131bae97cbbe4f"
+    },
+    {
+      "file": "handheld_painting.wav",
+      "seconds": 5.2,
+      "sample_peak_dbfs": -3.35,
+      "estimated_true_peak_dbtp": -3.13,
+      "rms_dbfs": -23.178,
+      "loop": true,
+      "boundary_step": 0.028931,
+      "sha256": "32696a59895c914a14fc7c495fef83059140a07030997ac8b618549b657f693a"
+    },
+    {
+      "file": "handheld_starfall.wav",
+      "seconds": 4.8,
+      "sample_peak_dbfs": -3.35,
+      "estimated_true_peak_dbtp": -2.636,
+      "rms_dbfs": -19.643,
+      "loop": true,
+      "boundary_step": 0.010254,
+      "sha256": "6882f1737b50c416bcb245eb157de9401bd12dea676f22842dd9b5796fead86b"
+    },
+    {
+      "file": "handheld_salvo.wav",
+      "seconds": 0.2,
+      "sample_peak_dbfs": -4.294,
+      "estimated_true_peak_dbtp": -4.287,
+      "rms_dbfs": -19.736,
+      "loop": false,
+      "boundary_step": null,
+      "sha256": "b5ff67ec19013c87f9bd08548fd0073afb817b9806d88219d39218c97c47e609"
+    }
+  ]
+}

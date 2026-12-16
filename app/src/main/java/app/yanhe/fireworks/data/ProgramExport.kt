@@ -17,10 +17,11 @@ internal fun exportProgram(context: Context, program: FireworkProgram): String {
         appendLine("总时长：${program.durationSeconds} 秒")
         appendLine("发数：${program.shots.size}")
         appendLine()
+        appendLine("轮次：${program.shots.distinctBy { it.seconds }.size}，时间已包含追逐延迟")
         program.shots.forEachIndexed { index, shot ->
             val shapeTitle = shot.recipe?.pattern?.let { context.getString(it.title) }
                 ?: context.getString(shot.shape.title)
-            appendLine("第 ${index + 1} 发 · ${shot.seconds} 秒 · $shapeTitle · " +
+            appendLine("第 ${index + 1} 发 · ${"%.2f".format(java.util.Locale.ROOT, shot.launchTime)} 秒 · ${shot.formation.label} · $shapeTitle · " +
                 "${context.getString(shot.palette.title)} · ${context.getString(shot.position.title)}")
             appendLine("  ID：${shot.id}　随机种子：${shot.seed}")
             shot.recipe?.let { recipe ->

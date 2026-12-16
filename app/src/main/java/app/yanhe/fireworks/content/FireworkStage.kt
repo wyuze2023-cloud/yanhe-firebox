@@ -6,6 +6,8 @@ import android.content.Context
 import android.content.ContextWrapper
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import com.pico.spatial.core.ecs.resource.TextureMipmapMode
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
@@ -13,6 +15,11 @@ import android.graphics.RadialGradient
 import android.graphics.Shader
 import android.graphics.RectF
 import androidx.compose.animation.core.animate
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.runtime.snapshotFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -67,6 +74,7 @@ import com.pico.spatial.sense.base.TrackingState
 import com.pico.spatial.sense.plane.PlaneOrientation
 import com.pico.spatial.sense.plane.PlaneTrackingManager
 import com.pico.spatial.ui.design.Button
+import com.pico.spatial.ui.design.ButtonDefaults
 import com.pico.spatial.ui.design.PicoTheme
 import com.pico.spatial.ui.design.Slider
 import com.pico.spatial.ui.design.Text
@@ -79,6 +87,11 @@ import com.pico.spatial.tracking.DataProvider
 import com.pico.spatial.tracking.hand.HandTrackingProvider
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.CoroutineScope
@@ -90,6 +103,14 @@ import kotlin.math.roundToInt
 import kotlin.math.sqrt
 
 private const val ControlsId = "stage-controls"
+// Bound native uploads across scene changes.
+private val skyUpload = Mutex()
+
+private enum class NightSky(val path: String, val title: Int) {
+    Rogland("night/rogland_clear_night.jpg", R.string.sky_rogland),
+    Satara("night/satara_night_no_lamps.jpg", R.string.sky_satara),
+}
+
 private const val LogTag = "YanheStage"
 private const val HandTrackingPermission = "com.picovr.permission.HAND_TRACKING"
 private const val HandTrackingRequestCode = 2408
@@ -100,19 +121,30 @@ private const val SpatialDataRequestCode = 2409
 internal fun FireworkStage(
     mainWindowId: String,
     volumeId: String,
-    program: FireworkProgram,
+    initialProgram: FireworkProgram,
     navigationScope: CoroutineScope,
+    onOpened: () -> Unit,
     onClosed: () -> Unit,
     hasEditor: () -> Boolean,
+    programState: FireworkProgramState,
+    previewShot: ProgramShot,
     showcase: Boolean = false,
+    draftName: String? = null,
 ) {
     val navigator = LocalSpatialNavigator.current
     val context = LocalContext.current
     val activity = remember(context) { context.findActivity() }
     val scope = rememberCoroutineScope()
     val scene = remember { StageScene() }
+    var sceneReady by remember { mutableStateOf(false) }
+    var sky by remember { mutableStateOf(NightSky.Rogland) }
+    var appliedSky by remember { mutableStateOf<NightSky?>(null) }
+    var loadingSky by remember { mutableStateOf(showcase) }
+    var skyFailed by remember { mutableStateOf(false) }
+    var skyRequest by remember { mutableIntStateOf(0) }
     val playback = remember { ProgramPlayback() }
     val handTrackingProvider = remember { HandTrackingProvider() }
+    var skyReveal by remember { mutableFloatStateOf(0f) }
     var expansion by remember { mutableFloatStateOf(0f) }
     var burstRequest by remember { mutableIntStateOf(0) }
     var selectedHandheld by remember { mutableStateOf<HandheldFireworkType?>(null) }
@@ -134,6 +166,49 @@ internal fun FireworkStage(
     var permissionRequestAttempted by remember { mutableStateOf(false) }
     var transition by remember { mutableStateOf<Job?>(null) }
     var closing by remember { mutableStateOf(false) }
+    val draftId = "session-draft"
+    var tools by remember { mutableStateOf("") }
+    var quiet by remember { mutableStateOf(false) }
+    var pinned by remember { mutableStateOf(false) }
+    val guide = programState.guide
+    val guiding = showcase && guide.wants(GuideStop.Sky)
+    val simplify = !guiding && StageEntrance.canSimplify(playback.phase, tools, loadingSky, skyFailed)
+    LaunchedEffect(guiding, playback.phase) {
+        if (guiding && playback.phase == PlaybackPhase.Playing) {
+            delay(12000L)
+            guide.finish(GuideStop.Sky)
+        }
+    }
+    LaunchedEffect(simplify, pinned, playback.run) {
+        quiet = false
+        if (showcase && simplify && !pinned) {
+            delay(StageEntrance.QuietAfterMs)
+            quiet = true
+        }
+    }
+    var selectedProgramId by remember {
+        mutableStateOf<String?>(if (draftName != null) draftId else programState.library.activeId)
+    }
+    val builtInProgram = remember { FireworkProgram.showcase() }
+    val selectedProgram = programState.library.programs.firstOrNull { it.id == selectedProgramId }
+    val program = if (selectedProgramId == null) builtInProgram else selectedProgram?.program ?: initialProgram
+    var singleShot by remember { mutableStateOf(previewShot) }
+
+    fun selectProgram(id: String?) {
+        if (closing || selectedProgramId == id) return
+        transition?.cancel()
+        playback.stop()
+        scene.programRenderer?.reset()
+        scene.clearBurst()
+        selectedProgramId = id
+        if (id != null && id != draftId) programState.switchProgram(id)
+        singleShot = when (id) {
+            null -> builtInProgram
+            draftId -> initialProgram
+            else -> programState.program
+        }.shots.first()
+        Log.i(LogTag, "Selected program id=${id ?: "showcase"}")
+    }
 
     fun selectHandheld(type: HandheldFireworkType) {
         val next = if (selectedHandheld == type) null else type
@@ -175,17 +250,21 @@ internal fun FireworkStage(
                     if (scene.placeOnTable(anchor)) tablePlacementMessage = R.string.stage_table_placed
                 }
                 AnchorUpdate.Event.REMOVED -> {
-                    scene.clearTablePlacement()
-                    tablePlacementMessage = R.string.stage_table_not_found
+                    if (scene.removeTable(anchor.anchorUUID)) {
+                        tablePlacementMessage = R.string.stage_table_not_found
+                    }
                 }
                 else -> Unit
             }
         }
-        PlaneTrackingManager.start()
         try {
-            awaitCancellation()
+            PlaneTrackingManager.start()
+            try {
+                awaitCancellation()
+            } finally {
+                PlaneTrackingManager.stop()
+            }
         } finally {
-            PlaneTrackingManager.stop()
             subscription.cancel()
         }
     }
@@ -201,7 +280,7 @@ internal fun FireworkStage(
     }
 
     DisposableEffect(handTrackingProvider, selectedHandheld != null, hasHandTrackingPermission) {
-        if (selectedHandheld != null) {
+        if (selectedHandheld != null && hasHandTrackingPermission) {
             val result = handTrackingProvider.start()
             Log.i(LogTag, "Hand tracking start=$result support=${handTrackingProvider.supportState}")
         } else {
@@ -212,27 +291,28 @@ internal fun FireworkStage(
 
     SpatialView(
         initial = { content, attachments ->
-            scene.initialize(handTrackingProvider)
+            scene.initialize(handTrackingProvider, singleShot, showcase, context)
             scene.field.components[ProgramRenderer::class.java] =
-                ProgramRenderer(scene.field, playback, "stage", scene.drawOrderGroup).also { scene.programRenderer = it }
+                ProgramRenderer(scene.field, playback, "stage", scene.drawOrderGroup, scene.deck).also { scene.programRenderer = it }
             content.addEntity(scene.root)
             scene.field.components[AccessibilityComponent::class.java] =
                 AccessibilityComponent(label = "烟花场地", value = "桌面比例").apply {
                     isAccessibilityElement = true
                 }
             content.setAccessibilityActions(scene.field, "scene.firework_field") {}
+            sceneReady = true
             Log.i(LogTag, "Stage scene ready")
         },
         update = { content, attachments ->
-            scene.update(expansion, burstRequest, selectedHandheld, playback.soundEnabled, showcase)
+            scene.update(expansion, burstRequest, selectedHandheld, playback.soundEnabled, showcase, singleShot, skyReveal)
             attachments.entity(ControlsId)?.takeIf { it !== scene.controls }?.let { panel ->
                 panel.components[AccessibilityComponent::class.java] =
-                    AccessibilityComponent(label = "放映控制", value = "场地展开、手持烟花、发射与返回编辑").apply {
+                    AccessibilityComponent(label = "放映控制", value = "节目切换、指尖烟花、场地与返回焰盒").apply {
                         isAccessibilityElement = true
                     }
                 content.setAccessibilityActions(panel, "scene.stage_controls") {}
-                panel.components[TransformComponent::class.java]?.position = Vector3(-0.95f, 1.30f, -1.6f)
-                panel.components[TransformComponent::class.java]?.scaleVector = Vector3(2.6f, 2.6f, 2.6f)
+                panel.components[TransformComponent::class.java]?.position = controlPosition(expansion)
+                panel.components[TransformComponent::class.java]?.scaleVector = Vector3(2.22f, 2.22f, 2.22f)
                 content.addEntity(panel)
                 scene.controls = panel
             }
@@ -246,85 +326,80 @@ internal fun FireworkStage(
                         modifier = Modifier.width(450.dp)
                             .clip(RoundedCornerShape(20.dp))
                             .backgroundMaterial()
+                            .animateContentSize(tween(180))
                             .padding(16.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        if (showcase) {
-                            Text(stringResource(R.string.showcase_title), style = PicoTheme.typography.titleMedium)
-                        }
-                        Text(stringResource(R.string.stage_scale_value, (expansion * 100f).roundToInt()))
-                        Slider(
-                            value = expansion,
-                            onValueChange = { value ->
-                                transition?.cancel()
-                                expansion = value
-                            },
-                            modifier = Modifier.fillMaxWidth().semantics { contentDescription = sliderName },
-                            enabled = !closing,
-                        )
-                        Text(stringResource(R.string.handheld_title))
-                        Row(
-                            modifier = Modifier.horizontalScroll(rememberScrollState()).selectableGroup(),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        ) {
-                            for (type in HandheldFireworkType.entries) {
-                                ToggleButton(
-                                    checked = selectedHandheld == type,
-                                    enabled = !closing,
-                                    onCheckedChange = { checked ->
-                                        if (checked) selectHandheld(type)
-                                        else if (selectedHandheld == type) selectedHandheld = null
-                                    },
-                                ) {
-                                    Text(stringResource(type.title))
+                        if (guiding) {
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f)) {
+                                    Text("转动头显旋钮，切换房间与夜空",
+                                        style = PicoTheme.typography.titleSmall)
+                                    Text("点「指尖」选烟花，拇指和食指捏合点亮，松开熄灭。",
+                                        style = PicoTheme.typography.bodyMedium)
+                                }
+                                Button(size = ButtonDefaults.Small, onClick = { guide.finish(GuideStop.Sky) }) {
+                                    Text("知道了")
                                 }
                             }
                         }
-                        val trackingMessage = when {
-                            !hasHandTrackingPermission -> R.string.handheld_permission_required
-                            trackingSupport == DataProvider.SupportState.WITHOUT_PERMISSION -> R.string.handheld_permission_required
-                            trackingSupport == DataProvider.SupportState.DEVICE_NOT_SUPPORTED -> R.string.handheld_tracking_unavailable
-                            trackingSupport == DataProvider.SupportState.NOT_IN_FULL_SPACE -> R.string.handheld_requires_stage
-                            else -> R.string.handheld_hint
-                        }
-                        Text(stringResource(trackingMessage))
-                        Text(stringResource(tablePlacementMessage))
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Button(enabled = !closing, onClick = ::findTable) {
-                                Text(stringResource(R.string.stage_place_on_table))
+                        val compact = quiet && simplify
+                        if (!compact) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Text(
+                                    if (selectedProgramId == draftId) draftName.orEmpty() else selectedProgram?.name ?: stringResource(R.string.showcase_title),
+                                    style = PicoTheme.typography.titleMedium, modifier = Modifier.weight(1f),
+                                    maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                                )
+                                Text(stringResource(R.string.program_elapsed, playback.seconds,
+                                    playback.run?.durationSeconds ?: program.durationSeconds))
                             }
-                            Button(enabled = !closing, onClick = {
-                                tablePlacementRequested = false
-                                scene.clearTablePlacement()
-                                tablePlacementMessage = R.string.stage_table_hint
-                            }) {
-                                Text(stringResource(R.string.stage_clear_table_placement))
+                            if (playback.phase == PlaybackPhase.Failed) {
+                                Text(stringResource(R.string.program_failed))
                             }
-                        }
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            val expanded = expansion >= 0.99f
-                            Button(
-                                enabled = !closing,
-                                onClick = {
-                                    val target = if (expanded) 0f else 1f
-                                    transition?.cancel()
-                                    transition = scope.launch {
-                                        animate(expansion, target, animationSpec = tween(1350)) { value, _ ->
-                                            expansion = value
-                                        }
+                            if (showcase) {
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    NightSky.entries.forEach { option ->
+                                        ToggleButton(
+                                            size = ButtonDefaults.Small, checked = appliedSky == option,
+                                            enabled = !closing && !loadingSky,
+                                            onCheckedChange = {
+                                                if (option != appliedSky || skyFailed) {
+                                                    sky = option
+                                                    loadingSky = true
+                                                    skyRequest++
+                                                }
+                                            },
+                                        ) { Text(stringResource(option.title)) }
                                     }
-                                },
-                            ) {
-                                Text(stringResource(if (expanded) R.string.stage_recenter_scale else R.string.stage_expand_scale))
+                                    if (!guiding || loadingSky || skyFailed) Text(stringResource(when {
+                                        loadingSky -> R.string.sky_loading
+                                        skyFailed -> R.string.sky_failed
+                                        else -> R.string.sky_hint
+                                    }))
+                                }
                             }
-                            Button(enabled = !closing, onClick = {
+                        }
+                        // Stable four columns before and after auto-collapse. Only the secondary rows change.
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            PlaybackButton(playback, enabled = !closing, modifier = Modifier.weight(1.2f)) {
                                 transition?.cancel()
-                                playback.stop()
-                                burstRequest++
-                            }) {
-                                Text(stringResource(R.string.launch_firework))
+                                scene.clearBurst()
+                                playback.play(program)
+                            }
+                            ToggleButton(size = ButtonDefaults.Regular, checked = playback.soundEnabled, enabled = !closing,
+                                modifier = Modifier.weight(.8f),
+                                onCheckedChange = { playback.soundEnabled = it }) { Text("音效") }
+                            if (showcase) {
+                                ToggleButton(size = ButtonDefaults.Regular, checked = pinned, modifier = Modifier.weight(1f),
+                                    enabled = !closing, onCheckedChange = {
+                                        pinned = it
+                                        quiet = false
+                                    }) { Text(if (compact) "展开" else if (pinned) "已固定" else "固定") }
                             }
                             Button(
+                                modifier = Modifier.weight(1.2f),
                                 enabled = !closing,
                                 onClick = {
                                     closing = true
@@ -338,22 +413,204 @@ internal fun FireworkStage(
                                 Text(stringResource(R.string.stage_return))
                             }
                         }
-                        ProgramPlaybackControls(playback, program, enabled = !closing) {
-                            transition?.cancel()
-                            scene.clearBurst()
-                            playback.play(program)
+                        if (!compact) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            for (tool in listOf("节目", "指尖", "场地")) {
+                                ToggleButton(size = ButtonDefaults.Small, checked = tools == tool, enabled = !closing, modifier = Modifier.weight(1f),
+                                    onCheckedChange = {
+                                        if (guiding) guide.finish(GuideStop.Sky)
+                                        tools = if (it) tool else ""
+                                    }) {
+                                    Text(if (tool == "指尖" && selectedHandheld != null)
+                                        stringResource(selectedHandheld!!.title) else tool)
+                                }
+                            }
+                        }
+                        if (tools == "节目") {
+                            Text(stringResource(R.string.stage_program_select))
+                            Row(
+                                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).selectableGroup(),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                ToggleButton(
+                                    checked = selectedProgramId == null,
+                                    enabled = !closing,
+                                    onCheckedChange = { if (it) selectProgram(null) },
+                                ) { Text(stringResource(R.string.stage_builtin_program)) }
+                                if (draftName != null) {
+                                    ToggleButton(size = ButtonDefaults.Regular, checked = selectedProgramId == draftId, enabled = !closing,
+                                        onCheckedChange = { if (it) selectProgram(draftId) }) { Text(draftName) }
+                                }
+                                for (entry in programState.library.programs) {
+                                    ToggleButton(
+                                        checked = selectedProgramId == entry.id,
+                                        enabled = !closing,
+                                        onCheckedChange = { if (it) selectProgram(entry.id) },
+                                    ) { Text(entry.name) }
+                                }
+                            }
+                        }
+                        if (tools == "指尖") {
+                            Text(stringResource(R.string.handheld_title))
+                            Row(
+                                modifier = Modifier.horizontalScroll(rememberScrollState()).selectableGroup(),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                for (type in HandheldFireworkType.entries) {
+                                    ToggleButton(
+                                        size = ButtonDefaults.Small, checked = selectedHandheld == type,
+                                        enabled = !closing,
+                                        onCheckedChange = { checked ->
+                                            if (checked) selectHandheld(type)
+                                            else if (selectedHandheld == type) selectedHandheld = null
+                                        },
+                                    ) {
+                                        Text(stringResource(type.title))
+                                    }
+                                }
+                            }
+                            val trackingMessage = when {
+                                !hasHandTrackingPermission -> R.string.handheld_permission_required
+                                trackingSupport == DataProvider.SupportState.WITHOUT_PERMISSION -> R.string.handheld_permission_required
+                                trackingSupport == DataProvider.SupportState.DEVICE_NOT_SUPPORTED -> R.string.handheld_tracking_unavailable
+                                trackingSupport == DataProvider.SupportState.NOT_IN_FULL_SPACE -> R.string.handheld_requires_stage
+                                else -> R.string.handheld_hint
+                            }
+                            Text(stringResource(trackingMessage))
+                        }
+                        if (tools == "场地") {
+                            Text(stringResource(R.string.stage_scale_value, (expansion * 100f).roundToInt()))
+                            Slider(
+                                value = expansion,
+                                onValueChange = { value ->
+                                    transition?.cancel()
+                                    expansion = value
+                                },
+                                modifier = Modifier.fillMaxWidth().semantics { contentDescription = sliderName },
+                                enabled = !closing,
+                            )
+                            Text(stringResource(tablePlacementMessage))
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Button(enabled = !closing, onClick = ::findTable) {
+                                    Text(stringResource(R.string.stage_place_on_table))
+                                }
+                                Button(enabled = !closing, onClick = {
+                                    tablePlacementRequested = false
+                                    scene.clearTablePlacement()
+                                    tablePlacementMessage = R.string.stage_table_hint
+                                }) {
+                                    Text(stringResource(R.string.stage_clear_table_placement))
+                                }
+                            }
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                val expanded = expansion >= 0.99f
+                                Button(
+                                    enabled = !closing,
+                                    onClick = {
+                                        val target = if (expanded) 0f else 1f
+                                        transition?.cancel()
+                                        transition = scope.launch {
+                                            animate(expansion, target, animationSpec = tween(1350)) { value, _ ->
+                                                expansion = value
+                                            }
+                                        }
+                                    },
+                                ) {
+                                    Text(stringResource(if (expanded) R.string.stage_recenter_scale else R.string.stage_expand_scale))
+                                }
+                                Button(enabled = !closing, onClick = {
+                                    transition?.cancel()
+                                    playback.stop()
+                                    burstRequest++
+                                }) {
+                                    Text(stringResource(R.string.launch_firework))
+                                }
+                            }
                         }
                     }
                 }
             }
         },
     )
-    LaunchedEffect(showcase) {
-        if (showcase) {
+    LaunchedEffect(showcase, sceneReady, skyRequest, closing) {
+        if (!showcase || !sceneReady || closing) return@LaunchedEffect
+        val target = sky
+        skyFailed = false
+        for (sample in listOf(4, 1)) {
+            var pending: TextureResource? = null
+            val masks = mutableMapOf<LaunchPosition, TextureResource>()
+            try {
+                skyUpload.withLock {
+                    withContext(Dispatchers.IO) {
+                        fun upload(path: String, factor: Int): TextureResource {
+                            val options = BitmapFactory.Options().apply { inSampleSize = factor }
+                            val bitmap = context.assets.open(path).use {
+                                checkNotNull(BitmapFactory.decodeStream(it, null, options))
+                            }
+                            try {
+                                ensureActive()
+                                return TextureResource.create(bitmap, TextureCreateOption().apply {
+                                    name = path + "-$factor"
+                                    textureEncoding = TextureEncoding.SRGB
+                                    colorSpace = TextureColorSpace.RAW
+                                    mipmapMode = TextureMipmapMode.NONE
+                                })
+                            } finally {
+                                bitmap.recycle()
+                            }
+                        }
+                        pending = upload(target.path, sample)
+                        if (sample == 4 || appliedSky != target) for (position in LaunchPosition.entries) {
+                            masks[position] = upload(target.path.removeSuffix(".jpg") + "_$position.jpg", 1)
+                        }
+                    }
+                    ensureActive()
+                    scene.applySky(checkNotNull(pending), masks)
+                    masks.clear()
+                    pending = null
+                }
+                appliedSky = target
+                loadingSky = false
+                skyFailed = false
+                Log.i(LogTag, "Night sky ready: $target sample=$sample")
+            } catch (cancel: CancellationException) {
+                throw cancel
+            } catch (error: Exception) {
+                Log.e(LogTag, "Night sky failed: $target sample=$sample", error)
+                if (sample == 1) {
+                    skyFailed = true
+                    loadingSky = false
+                }
+            } finally {
+                pending?.close()
+                masks.values.forEach { it.close() }
+            }
+        }
+    }
+    // Key on first availability only. Neither the 8K upgrade nor sky changes replay the entrance.
+    val skyAvailable = appliedSky != null || skyFailed
+    LaunchedEffect(showcase, skyAvailable) {
+        if (showcase && skyAvailable && skyReveal < 1f) {
+            animate(skyReveal, 1f, animationSpec = tween(StageEntrance.SkyFadeMs, easing = LinearEasing)) {
+                value, _ -> skyReveal = value
+            }
+        }
+    }
+    LaunchedEffect(showcase, sceneReady) {
+        if (showcase && sceneReady && !closing && playback.phase == PlaybackPhase.Idle) {
             transition = scope.launch {
-                animate(0f, 1f, animationSpec = tween(1350)) { value, _ -> expansion = value }
+                // Run the first texture upload and the field motion concurrently.
+                val ready = launch {
+                    withTimeoutOrNull(StageEntrance.MaxWaitMs) {
+                        snapshotFlow { skyReveal }.first { it >= .9f }
+                    }
+                }
+                animate(0f, 1f, animationSpec = tween(StageEntrance.ExpandMs, easing = LinearEasing)) {
+                    value, _ -> expansion = StageEntrance.expansion(value)
+                }
+                ready.join()
+                if (closing || playback.phase != PlaybackPhase.Idle) return@launch
                 playback.play(program)
-                Log.i(LogTag, "Showcase started duration=${program.durationSeconds}")
+                Log.i(LogTag, "Showcase started duration=${program.durationSeconds} reveal=$skyReveal")
             }
         }
     }
@@ -381,9 +638,12 @@ internal fun FireworkStage(
     ProgramPlaybackEffect(enabled = !closing)
     HandheldFireworkEffect(enabled = !closing)
     DisposableEffect(scene) {
+        guide.finish(GuideStop.Home)
+        onOpened()
         navigator.closeWindowContainer(mainWindowId)
         navigator.closeWindowContainer(volumeId, tag = volumeId)
         onDispose {
+            if (showcase) guide.finish(GuideStop.Sky)
             onClosed()
             if (!closing && !hasEditor()) navigator.openWindowContainer(mainWindowId, tag = "editor")
             scene.close()
@@ -404,24 +664,36 @@ private class StageScene {
     val drawOrderGroup = DrawOrderGroup.create()
     lateinit var root: Entity
         private set
-    private val deck = FireworkField()
+    val deck = FireworkField()
     val field: Entity get() = deck.entity
     private lateinit var placementRoot: Entity
     @Volatile private var pendingTableAnchor: PlaneAnchor? = null
     @Volatile private var clearPlacementRequested = false
-    private var placedTableId: UUID? = null
+    @Volatile private var placedTableId: UUID? = null
     var programRenderer: ProgramRenderer? = null
     var controls: Entity? = null
     private lateinit var backdrop: UnlitMaterial
     private lateinit var sky: MeshResource
+    private var nightTexture: TextureResource? = null
+
+    fun applySky(texture: TextureResource, masks: Map<LaunchPosition, TextureResource>) {
+        check(!closed)
+        backdrop.setBaseColorTexture(texture)
+        backdrop.setBaseColor(Color4(1f, 1f, 1f, 1f))
+        if (masks.isNotEmpty()) deck.bindReflections(masks)
+        val previous = nightTexture
+        nightTexture = texture
+        previous?.close()
+    }
     private var burst: BurstFirework? = null
     private var handheld: HandheldFirework? = null
     private var playedRequest = 0
+    private var appliedOpacity = -1f
     private var appliedExpansion = -1f
     private var appliedShowcase: Boolean? = null
     private var closed = false
 
-    fun initialize(handTrackingProvider: HandTrackingProvider) {
+    fun initialize(handTrackingProvider: HandTrackingProvider, singleShot: ProgramShot, showcase: Boolean, context: Context) {
         root = Entity().apply { setName("firework_stage_root") }
         deck.initialize(drawOrderGroup)
         field.apply {
@@ -434,7 +706,7 @@ private class StageScene {
         check(placementRoot.addChild(field))
         check(root.addChild(placementRoot))
         field.components[BurstFirework::class.java] =
-            BurstFirework(field, drawOrderGroup).also { burst = it }
+            BurstFirework(field, drawOrderGroup, deck).also { burst = it }
         root.components[HandheldFirework::class.java] =
             HandheldFirework(root, handTrackingProvider, drawOrderGroup).also { handheld = it }
 
@@ -444,11 +716,15 @@ private class StageScene {
             setDepthWrite(false)
             setOpacity(0f)
         }
-        sky = MeshResource.createSphere(12f)
+        sky = if (showcase) createNightDome() else MeshResource.createSphere(12f)
         attachModel(root, sky, Vector3(0f, 1.5f, 0f), backdrop).apply {
             components[DrawOrderGroupComponent::class.java] = DrawOrderGroupComponent(drawOrderGroup, 0)
         }
-        update(0f, 0, null, true, false)
+        if (showcase) {
+            deck.initializeReflection(root, drawOrderGroup)
+            deck.initializeSmoke(context, drawOrderGroup)
+        }
+        update(0f, 0, null, true, showcase, singleShot)
     }
 
     fun update(
@@ -457,6 +733,8 @@ private class StageScene {
         handheldType: HandheldFireworkType?,
         soundEnabled: Boolean,
         showcase: Boolean,
+        singleShot: ProgramShot,
+        skyReveal: Float = 0f,
     ) {
         if (clearPlacementRequested) {
             placementRoot.components[TransformComponent::class.java]?.apply {
@@ -464,29 +742,40 @@ private class StageScene {
                 setQuaternion(Quat(0f, 0f, 0f, 1f))
             }
             placedTableId = null
+            appliedExpansion = -1f
             clearPlacementRequested = false
         }
         pendingTableAnchor?.let { anchor ->
             placementRoot.components[TransformComponent::class.java]?.apply {
-                position = root.convertPositionFrom(anchor.transform.position, null) + Vector3(0f, 0.20f, 0f)
+                position = root.convertPositionFrom(anchor.transform.position, null)
                 setQuaternion(root.convertRotationFrom(anchor.transform.rotation.toQuat(), null))
             }
             placedTableId = anchor.anchorUUID
+            appliedExpansion = -1f
             pendingTableAnchor = null
         }
         handheld?.setSoundEnabled(soundEnabled)
+        burst?.setSoundEnabled(soundEnabled)
         handheld?.select(handheldType)
+        val opacity = StageEntrance.skyOpacity(skyReveal, showcase, expansion)
+        if (opacity != appliedOpacity) {
+            backdrop.setOpacity(opacity)
+            appliedOpacity = opacity
+        }
         if (expansion != appliedExpansion || showcase != appliedShowcase) {
             if (placedTableId == null) {
                 placementRoot.components[TransformComponent::class.java]?.position = computeStagePlacement(expansion)
             }
-            val scale = 1f + 2.2f * expansion
-            field.components[TransformComponent::class.java]?.scaleVector = Vector3(scale, scale, scale)
+            controls?.components?.get(TransformComponent::class.java)?.position = controlPosition(expansion)
+            val scale = DisplayCase.fieldScale(expansion, placedTableId != null)
+            field.components[TransformComponent::class.java]?.apply {
+                position = if (placedTableId == null) Vector3.ZERO else Vector3(0f, DisplayCase.tableLift(expansion), 0f)
+                scaleVector = Vector3(scale, scale, scale)
+            }
             // Grow spark radii by sqrt(scale) as the field expands, preserving small bright cores.
             val pointSizeScale = 1f / sqrt(scale)
             burst?.setPointSizeScale(pointSizeScale)
             programRenderer?.setPointSizeScale(pointSizeScale)
-            backdrop.setOpacity(0.92f * expansion)
             deck.updateAppearance(expansion, showcase)
             appliedExpansion = expansion
             appliedShowcase = showcase
@@ -494,15 +783,22 @@ private class StageScene {
                 "场地展开 ${(expansion * 100f).roundToInt()}%"
         }
         if (burstRequest != playedRequest) {
-            burst?.play()
+            burst?.play(singleShot)
             playedRequest = burstRequest
             Log.i(LogTag, "Stage burst $burstRequest")
         }
     }
 
     fun placeOnTable(anchor: PlaneAnchor): Boolean {
-        if (placedTableId != null && placedTableId != anchor.anchorUUID) return false
+        val current = pendingTableAnchor?.anchorUUID ?: placedTableId
+        if (current != null && current != anchor.anchorUUID) return false
         pendingTableAnchor = anchor
+        return true
+    }
+
+    fun removeTable(id: UUID): Boolean {
+        if ((pendingTableAnchor?.anchorUUID ?: placedTableId) != id) return false
+        clearTablePlacement()
         return true
     }
 
@@ -524,6 +820,8 @@ private class StageScene {
         if (::root.isInitialized && root.valid) root.destroy()
         if (::sky.isInitialized) sky.close()
         if (::backdrop.isInitialized) backdrop.close()
+        nightTexture?.close()
+        nightTexture = null
     }
 
     fun clearBurst() {
@@ -537,10 +835,16 @@ private tailrec fun Context.findActivity(): Activity? = when (this) {
     else -> null
 }
 
+internal fun controlPosition(expansion: Float): Vector3 {
+    val t = expansion.coerceIn(0f, 1f)
+    // Leave the upper-left bloom clear without moving the panel beyond the left edge.
+    return Vector3(-.74f, 1.30f - .31f * t, -1.75f)
+}
+
 internal fun computeStagePlacement(expansion: Float): Vector3 {
     val t = expansion.coerceIn(0f, 1f)
     // Keep the compact field within the near viewing area, then make room for the expanded show.
-    return Vector3(0f, 1.15f - 0.23f * t, -1.8f - t)
+    return Vector3(.35f * DisplayCase.opacity(t), 1.15f - 0.23f * t, -1.8f - t)
 }
 
 internal data class FireworkFieldAppearance(
@@ -572,6 +876,13 @@ internal class FireworkField : AutoCloseable {
     private val meshes = mutableListOf<MeshResource>()
     private val materials = mutableListOf<UnlitMaterial>()
     private val textures = mutableListOf<TextureResource>()
+    private var caseEntity: Entity? = null
+    private var caseMaterial: UnlitMaterial? = null
+    private var caseAlpha = -1f
+    private var pool: Entity? = null
+    private var poolMaterial: UnlitMaterial? = null
+    private var poolOwner: Any? = null
+    private var level = 0
     private var coreEntity: Entity? = null
     private var coreMaterial: UnlitMaterial? = null
     private var padMaterial: UnlitMaterial? = null
@@ -580,6 +891,17 @@ internal class FireworkField : AutoCloseable {
 
     fun initialize(drawOrderGroup: DrawOrderGroup? = null) {
         entity = Entity()
+        val shell = createDisplayCaseMesh().also(meshes::add)
+        val acrylic = translucentMaterial(Color4.WHITE, 1f).also { caseMaterial = it }
+        caseEntity = attachModel(entity, shell, Vector3.ZERO, acrylic, drawOrderGroup = drawOrderGroup, order = 1)
+            .apply { setName("yanhe-acrylic-display") }
+        for (lane in LaunchPosition.entries) {
+            val mesh = createDisplayCaseMesh(lane).also(meshes::add)
+            val material = additiveMaterial(Color4.WHITE, 0f)
+            val rim = attachModel(entity, mesh, Vector3.ZERO, material, drawOrderGroup = drawOrderGroup, order = 2)
+                .apply { enabled = false }
+            rims[lane] = Bounce(rim, material)
+        }
         val horizontalRotation = Quat(-0.70710677f, 0f, 0f, 0.70710677f)
         val coreTexture = texture(createDesktopCoreBitmap(), "yanhe_field_core")
         val core = translucentMaterial(Color4.WHITE, opacity = 0.70f, texture = coreTexture).also {
@@ -608,13 +930,13 @@ internal class FireworkField : AutoCloseable {
         attachModel(
             entity,
             padMesh,
-            Vector3(0f, -0.162f, 0f),
+            Vector3(0f, DisplayCase.Pad, 0f),
             pad,
             rotation = horizontalRotation,
             drawOrderGroup = drawOrderGroup,
         )
 
-        val markerMesh = MeshResource.createPlane(0.095f, 0.095f, 0f).also(meshes::add)
+        val markerMesh = MeshResource.createPlane(0.112f, 0.112f, 0f).also(meshes::add)
         for (position in LaunchPosition.entries) {
             attachModel(
                 entity,
@@ -625,10 +947,198 @@ internal class FireworkField : AutoCloseable {
                 drawOrderGroup = drawOrderGroup,
             )
         }
+        val poolMesh = MeshResource.createPlane(.79f, .54f, 0f).also(meshes::add)
+        val glow = additiveMaterial(Color4.WHITE, 0f, markerTexture)
+        poolMaterial = glow
+        pool = attachModel(entity, poolMesh, Vector3(0f, -.155f, 0f), glow, horizontalRotation, drawOrderGroup)
+            .apply { enabled = false }
         updateAppearance(0f, showcase = false)
     }
 
+    // Keep the reflection aligned with the panorama when the field expands.
+    private class Bounce(val entity: Entity, val material: UnlitMaterial)
+    private val rims = mutableMapOf<LaunchPosition, Bounce>()
+    private val rimLevels = IntArray(LaunchPosition.entries.size)
+
+    private fun setRim(lane: LaunchPosition, light: Float) {
+        val value = (light * 255f).roundToInt()
+        val old = rimLevels[lane.ordinal]
+        if (old == value) return
+        val layer = rims[lane] ?: return
+        if (old == 0 || value == 0) layer.entity.enabled = value > 0
+        if (value > 0) layer.material.setOpacity(value / 255f)
+        rimLevels[lane.ordinal] = value
+    }
+
+    private val reflections = mutableMapOf<LaunchPosition, Bounce>()
+    private var masks = emptyMap<LaunchPosition, TextureResource>()
+    private val energies = FloatArray(LaunchPosition.entries.size)
+    private var litRound = emptyList<ProgramShot>()
+    private var poolCue: ProgramShot? = null
+
+    fun initializeReflection(root: Entity, group: DrawOrderGroup) {
+        val patch = createNightDome(reflection = true).also(meshes::add)
+        // SDK 6.2 releases the previous texture on replacement. Bind once per direction.
+        for (position in LaunchPosition.entries) {
+            val material = UnlitMaterial.create(BlendingMode.ADD).apply {
+                setCullingMode(MaterialCullingMode.NONE)
+                setDepthWrite(false)
+                setApplyToneMapping(false)
+                setOpacity(1f)
+            }.also(materials::add)
+            val layer = attachModel(root, patch, Vector3(0f, 1.5f, 0f), material,
+                drawOrderGroup = group, order = 1).apply { enabled = false }
+            reflections[position] = Bounce(layer, material)
+        }
+    }
+
+    fun bindReflections(next: Map<LaunchPosition, TextureResource>) {
+        val previous = masks
+        reflections.forEach { (position, layer) ->
+            layer.material.setBaseColorTexture(next.getValue(position))
+            layer.entity.enabled = energies[position.ordinal] > 0f
+        }
+        masks = next.toMap()
+        previous.values.forEach { it.close() }
+    }
+
+    private fun reflect(shot: ProgramShot, next: Float) {
+        val direction = shot.position
+        val lightRgb = shot.recipe?.primaryColor ?: shot.palette.spark
+        val energy = energies[direction.ordinal]
+        if (next == energy) return
+        val layer = reflections[direction] ?: return
+        if (next > 0f) {
+            fun channel(shift: Int) = sqrt(next * NightLight.channel((lightRgb shr shift) and 255)) * 1.7f
+            layer.material.setBaseColor(Color4(channel(16), channel(8), channel(0), 1f))
+        }
+        if (next == 0f || energy == 0f) layer.entity.enabled = next > 0f && masks.isNotEmpty()
+        energies[direction.ordinal] = next
+    }
+
+    private var smoke: Entity? = null
+    private var smokeMesh: MeshResource? = null
+    private var singleSmoke: List<ProgramShot> = emptyList()
+
+    fun initializeSmoke(context: Context, group: DrawOrderGroup) {
+        val mesh = createSmokeMesh().also(meshes::add)
+        smokeMesh = mesh
+        val atlas = Bitmap.createBitmap(512, 512, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(atlas)
+        canvas.drawColor(Color.BLACK)
+        repeat(3) { tile ->
+            val bitmap = context.assets.open("night/smoke_$tile.png").use {
+                checkNotNull(BitmapFactory.decodeStream(it))
+            }
+            canvas.drawBitmap(bitmap, (tile % 2) * 256f, (tile / 2) * 256f, null)
+            bitmap.recycle()
+        }
+        val glow = Paint().apply {
+            shader = RadialGradient(384f, 384f, 122f, intArrayOf(Color.WHITE,
+                Color.rgb(180, 180, 180), Color.rgb(70, 70, 70), Color.BLACK),
+                floatArrayOf(0f, .22f, .56f, 1f), Shader.TileMode.CLAMP)
+        }
+        canvas.drawCircle(384f, 384f, 122f, glow)
+        val material = additiveMaterial(Color4(.425f, .425f, .425f, 1f), 1f, texture(atlas, "yanhe-smoke-atlas"))
+        smoke = attachModel(entity, mesh, Vector3.ZERO, material, drawOrderGroup = group, order = 2)
+            .apply { enabled = false }
+    }
+
+    fun updateSmoke(owner: Any, shots: List<ProgramShot>, seconds: Float, duration: Float) {
+        val layer = smoke ?: return
+        if (closed || poolOwner !== owner) return
+        val time = seconds - FireworkTiming.LaunchSeconds
+        val previous = shots.lastOrNull { it.launchTime <= time }
+        val visible = previous != null && time - previous.launchTime < FireworkSmoke.Lifetime && seconds < duration
+        val drawn = visible && smokeMesh?.updateRawMeshVertexBuffer(0) { buffer ->
+            SmokeGeometry.frame(buffer, shots, seconds, duration)
+        } == true
+        if (layer.enabled != drawn) layer.enabled = drawn
+    }
+
+    fun lightAtLaunch(owner: Any, shot: ProgramShot) = lightRound(owner, listOf(shot))
+
+    fun lightRound(owner: Any, shots: List<ProgramShot>) {
+        if (closed) return
+        litRound.forEach { reflect(it, 0f); setRim(it.position, 0f) }
+        litRound = shots
+        for (cue in shots) {
+            val color = cue.recipe?.primaryColor ?: cue.palette.spark
+            fun channel(shift: Int) = NightLight.channel((color shr shift) and 255)
+            rims[cue.position]?.material?.setBaseColor(Color4(channel(16), channel(8), channel(0), 1f))
+        }
+        val shot = shots.firstOrNull { it.position == LaunchPosition.Center } ?: shots.first()
+        if (smoke != null && owner is BurstFirework) {
+            smoke?.enabled = false
+            singleSmoke = listOf(shot.copy(seconds = 0))
+        }
+        poolOwner = owner
+        poolCue = null
+        pool?.components?.get(TransformComponent::class.java)?.position = Vector3(shots.sumOf { it.position.x.toDouble() }.toFloat() / shots.size, -.155f, 0f)
+        val rgb = shot.recipe?.primaryColor ?: shot.palette.spark
+        poolMaterial?.setBaseColor(Color4(((rgb shr 16) and 255) / 255f, ((rgb shr 8) and 255) / 255f,
+            (rgb and 255) / 255f, 1f))
+        level = -1
+        updateLight(owner, 0f)
+    }
+
+    fun updateLight(owner: Any, age: Float) {
+        if (closed || poolOwner !== owner) return
+        if (owner is BurstFirework && smoke != null) {
+            val delay = singleSmoke.first().delaySeconds
+            updateSmoke(owner, singleSmoke, age + delay, FireworkTiming.ShotSeconds + delay)
+        }
+        if (owner !is BurstFirework && litRound.first().formation.chase) {
+            // The strongest recent launch owns the single floor highlight.
+            var cue: ProgramShot? = null
+            for (candidate in litRound) {
+                if (candidate.delaySeconds <= age && (cue == null || candidate.delaySeconds > cue.delaySeconds)) {
+                    cue = candidate
+                }
+            }
+            if (cue != null && cue !== poolCue) {
+                poolCue = cue
+                val rgb = cue.recipe?.primaryColor ?: cue.palette.spark
+                poolMaterial?.setBaseColor(Color4(((rgb shr 16) and 255) / 255f,
+                    ((rgb shr 8) and 255) / 255f, (rgb and 255) / 255f, 1f))
+                pool?.components?.get(TransformComponent::class.java)?.position = Vector3(cue.position.x, -.155f, 0f)
+            }
+        }
+        for (shot in litRound) {
+            val cueAge = if (owner is BurstFirework) age else age - shot.delaySeconds
+            if (caseAlpha > .005f) setRim(shot.position,
+                caseAlpha * DisplayCase.rimIntensity(cueAge, shot.shape, litRound.size))
+            if (reflections.isNotEmpty()) reflect(shot, NightLight.energy(cueAge, shot.shape) / litRound.size)
+        }
+        val intensity = if (owner is BurstFirework) DisplayCase.poolIntensity(age) else
+            litRound.maxOf { if (age < it.delaySeconds) 0f else DisplayCase.poolIntensity(age - it.delaySeconds) }
+        val next = (intensity * 60f).roundToInt()
+        if (next == level) return
+        if (level <= 0 || next == 0) pool?.enabled = next > 0
+        if (next > 0) poolMaterial?.setOpacity(next / 60f)
+        level = next
+    }
+
+    fun clearLight(owner: Any) {
+        if (closed || poolOwner !== owner) return
+        litRound.forEach { reflect(it, 0f); setRim(it.position, 0f) }
+        litRound = emptyList()
+        poolCue = null
+        smoke?.enabled = false
+        poolOwner = null
+        pool?.enabled = false
+    }
+
+    fun setCaseOpacity(alpha: Float) {
+        if (closed || caseAlpha == alpha) return
+        caseAlpha = alpha
+        if (alpha <= .005f) rims.keys.forEach { setRim(it, 0f) }
+        caseEntity?.enabled = alpha > .005f
+        caseMaterial?.setOpacity(alpha)
+    }
+
     fun updateAppearance(expansion: Float, showcase: Boolean) {
+        setCaseOpacity(DisplayCase.opacity(expansion))
         if (closed) return
         val appearance = computeFieldAppearance(expansion, showcase)
         coreMaterial?.setOpacity(appearance.coreOpacity)
@@ -641,12 +1151,21 @@ internal class FireworkField : AutoCloseable {
         if (closed) return
         closed = true
         if (::entity.isInitialized && entity.valid) entity.destroy()
+        reflections.values.forEach { if (it.entity.valid) it.entity.destroy() }
+        reflections.clear()
         meshes.forEach { it.close() }
         materials.forEach { it.close() }
+        masks.values.forEach { it.close() }
         textures.forEach { it.close() }
         meshes.clear()
         materials.clear()
         textures.clear()
+        poolOwner = null
+        pool = null
+        poolMaterial = null
+        rims.clear()
+        caseEntity = null
+        caseMaterial = null
         coreEntity = null
         coreMaterial = null
         padMaterial = null
@@ -671,11 +1190,11 @@ internal class FireworkField : AutoCloseable {
     private fun additiveMaterial(
         color: Color4,
         opacity: Float,
-        texture: TextureResource,
+        texture: TextureResource? = null,
     ): UnlitMaterial =
         UnlitMaterial.create(BlendingMode.ADD).also {
             it.setBaseColor(color)
-            it.setBaseColorTexture(texture)
+            if (texture != null) it.setBaseColorTexture(texture)
             it.setCullingMode(MaterialCullingMode.NONE)
             it.setDepthWrite(false)
             it.setApplyToneMapping(false)
@@ -797,6 +1316,7 @@ private fun attachModel(
     material: UnlitMaterial,
     rotation: Quat? = null,
     drawOrderGroup: DrawOrderGroup? = null,
+    order: Int = 2,
 ): Entity {
     val entity = Entity().apply {
         components[TransformComponent::class.java]?.apply {
@@ -805,7 +1325,7 @@ private fun attachModel(
         }
         components[ModelComponent::class.java] = ModelComponent(mesh, material)
         if (drawOrderGroup != null) {
-            components[DrawOrderGroupComponent::class.java] = DrawOrderGroupComponent(drawOrderGroup, 1)
+            components[DrawOrderGroupComponent::class.java] = DrawOrderGroupComponent(drawOrderGroup, order)
         }
     }
     check(parent.addChild(entity))

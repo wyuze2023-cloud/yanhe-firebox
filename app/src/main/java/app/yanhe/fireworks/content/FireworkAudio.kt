@@ -11,251 +11,486 @@ import com.pico.spatial.core.ecs.resource.AudioResource
 import com.pico.spatial.core.math.Vector3
 import kotlin.random.Random
 
-internal object FireworkSoundVariation {
-    const val Count = 4
-
-    fun forSeed(seed: Int): Int = Random(seed).nextInt(Count)
-}
-
-/** One scene-owned voice reuses its sound set and prepares the matching clip for each shot. */
-internal class FireworkAudio(owner: Entity, private val surface: String) : AutoCloseable {
-    private var source: Entity? = null
-    private val resources = mutableListOf<AudioResource>()
-    private var controller: AudioPlayerController? = null
-    private var variation = -1
-    private var active = false
+/** A bounded spatial voice. Resources belong to the enclosing sound bank. */
+private class SpatialSoundVoice(owner: Entity, name: String, volume: Float, reverb: Float) : AutoCloseable {
+    private val entity = Entity().apply { setName(name) }
+    private var player: AudioPlayerController? = null
+    private var resource: AudioResource? = null
+    private var gain = -1f
     private var paused = false
-    private var muted = false
-    private var positionX = 0f
+    var active = false
+        private set
 
     init {
         try {
-            val entity = Entity().apply { setName("firework-$surface-audio") }
-            source = entity
             check(owner.addChild(entity))
             entity.components[ObjectAudioComponent::class.java] = ObjectAudioComponent().apply {
-                volume = 0.85f
-                reverbVolume = 0.12f
+                this.volume = volume
+                reverbVolume = reverb
                 distanceAttenuationMode = DistanceAttenuationMode.INVERSE_SQUARED
             }
-            for (index in 0 until FireworkSoundVariation.Count) {
-                val filename = if (index == 0) "firework.wav" else "firework-${index + 1}.wav"
-                resources += AudioResource.load(
-                    "yanhe-$surface-firework-${index + 1}",
-                    "asset://audio/$filename",
-                    LoadType.FROM_ASSETS,
-                )
+        } catch (error: Exception) {
+            runCatching { entity.destroy() }
+            throw error
+        }
+    }
+
+    fun position(value: Vector3) {
+        entity.components[TransformComponent::class.java]?.position = value
+    }
+
+    fun follow(shot: ProgramShot, age: Float, lane: Int, pitch: Int) {
+        val point = FireworkSoundPath.position(shot, age, lane, pitch)
+        position(Vector3(point.x, point.y, point.z))
+    }
+
+    fun play(clip: AudioResource, loop: Boolean, initialGain: Float) {
+        prepare(clip, loop, initialGain, allowRewind = true)
+        begin()
+    }
+
+    // Prepare all objects first to avoid loading a new controller between play calls.
+    fun prepare(clip: AudioResource, loop: Boolean, initialGain: Float, allowRewind: Boolean = false) {
+        stop()
+        withPlayerCleanup {
+            // A completed PICO controller can reject seekTo(0), e.g. Ring then
+            // Heart share their companion clips. Keep resources but use fresh
+            // controllers for programme shots. Rapid handheld pulses may reuse
+            // a controller only if it actually rewinds.
+            val previous = player
+            val rewound = allowRewind && resource === clip && previous != null &&
+                runCatching { previous.valid && previous.seekTo(0L) }.getOrDefault(false)
+            if (!rewound) {
+                player?.close()
+                player = null
+                resource = null
+                player = entity.prepareAudio(clip)
+                resource = clip
             }
-            Log.i(Tag, "$surface ready variations=${resources.size} controller=deferred")
+            val ready = checkNotNull(player)
+            check(ready.valid) { "Invalid spatial audio controller" }
+            check(ready.setLoop(loop)) { "Setting spatial audio loop failed" }
+            check(ready.setVolume(initialGain)) { "Setting spatial audio volume failed" }
+            gain = initialGain
+        }
+    }
+
+    fun begin() {
+        withPlayerCleanup {
+            check(player?.play() == true) { "Playing spatial audio failed" }
+            active = true
+        }
+    }
+
+    private inline fun withPlayerCleanup(action: () -> Unit) {
+        try {
+            action()
+        } catch (error: Exception) {
+            runCatching { player?.stop() }
+            runCatching { player?.close() }
+            player = null
+            resource = null
+            throw error
+        }
+    }
+
+    fun gain(value: Float) {
+        val next = value.coerceIn(0f, 1f)
+        if (!active || kotlin.math.abs(next - gain) < 0.0001f) return
+        check(player?.setVolume(next) == true) { "Changing spatial audio volume failed" }
+        gain = next
+    }
+
+    fun seek(seconds: Float) {
+        if (active && seconds > 0f) {
+            check(player?.seekTo((seconds * 1000f).toLong()) == true) { "Seeking spatial audio failed" }
+        }
+    }
+
+    fun pause(value: Boolean) {
+        if (!active || paused == value) return
+        check(if (value) player?.pause() == true else player?.resume() == true)
+        paused = value
+    }
+
+    fun stop() {
+        try {
+            val ready = player
+            if (active && ready != null && !ready.isCompleted()) {
+                check(ready.stop()) { "Stopping spatial audio failed" }
+            }
+        } finally {
+            active = false
+            paused = false
+        }
+    }
+
+    override fun close() {
+        runCatching { stop() }
+        runCatching { player?.close() }
+        player = null
+        resource = null
+        runCatching { if (entity.valid) entity.destroy() }
+    }
+}
+
+/** A short layer follows the current centre slot. Failure retires only this layer. */
+private class SpatialCompanions(
+    private val surface: String,
+    private val label: String,
+    private val lanes: IntRange,
+    private val assetFile: (Int, Int) -> String,
+) : AutoCloseable {
+    private val voices = mutableListOf<SpatialSoundVoice>()
+    private val tracks = mutableMapOf<String, AudioResource>()
+    // Lane 0 follows the centre and takes its pitch. Side and depth files use
+    // their lane as the second lookup key and are shared by the three pitches.
+    private val isAscent = lanes.first == 0
+    private var pitch = 1
+    private var slot = -1
+    val size: Int get() = voices.size
+    val assetCount: Int get() = tracks.size
+
+    private fun inWindow(age: Float) = if (isAscent) FireworkSoundVariation.ascentActive(age)
+        else FireworkSpatialMix.active(age)
+
+    fun load(owner: Entity) = protect {
+        for (lane in lanes) {
+            // The spatial trajectories and baked timbre supply the depth cues.
+            val reverb = when (lane) {
+                0 -> FireworkSpatialMix.MainReverb
+                FireworkSpatialMix.NearLane -> .02f
+                FireworkSpatialMix.FarLane -> .05f
+                else -> .06f
+            }
+            val volume = if (isAscent) FireworkSpatialMix.MainLevel else FireworkSpatialMix.companionLevel(lane)
+            voices += SpatialSoundVoice(owner, "firework-$surface-$label-$lane", volume, reverb)
+        }
+        val count = if (isAscent) FireworkSoundVariation.AscentCount else FireworkSoundVariation.Count
+        val options = if (isAscent) 0 until FireworkSoundVariation.PitchCount else lanes
+        repeat(count) { profile ->
+            for (option in options) {
+                val filename = assetFile(profile, option)
+                // The four near tracks are shared by eight profiles, including on close.
+                tracks.getOrPut(filename) {
+                    AudioResource.load("yanhe-$surface-$label-$profile-$option",
+                        "asset://audio/$filename", LoadType.FROM_ASSETS)
+                }
+            }
+        }
+    }
+
+    fun prepare(shot: ProgramShot, profile: Int, centreSlot: Int, selectedPitch: Int, age: Float, gain: Float) = protect {
+        stopActive()
+        if (voices.isEmpty() || !inWindow(age)) return@protect
+        voices.forEachIndexed { i, voice ->
+            val lane = lanes.first + i
+            voice.follow(shot, age, lane, selectedPitch)
+            val filename = assetFile(profile, if (isAscent) selectedPitch else lane)
+            voice.prepare(tracks.getValue(filename), false, gain)
+        }
+        pitch = selectedPitch
+        slot = centreSlot
+    }
+
+    fun follows(centreSlot: Int) = slot == centreSlot
+
+    fun begin() = protect {
+        if (slot >= 0) voices.forEach { it.begin() }
+    }
+
+    fun seek(age: Float) = protect {
+        if (slot >= 0) voices.forEach { it.seek(age) }
+    }
+
+    fun update(centreSlot: Int, shot: ProgramShot, age: Float, paused: Boolean, gain: Float) = protect {
+        if (slot != centreSlot) return@protect
+        if (!inWindow(age)) {
+            stopActive()
+            return@protect
+        }
+        voices.forEachIndexed { i, voice ->
+            voice.pause(paused)
+            voice.gain(gain)
+            if (!paused) voice.follow(shot, age, lanes.first + i, pitch)
+        }
+    }
+
+    fun stop() = protect { stopActive() }
+
+    private fun stopActive() {
+        slot = -1
+        voices.forEach { it.stop() }
+    }
+
+    private inline fun protect(action: () -> Unit) {
+        try {
+            action()
+        } catch (error: Exception) {
+            Log.w("YanheAudio", "$surface $label layer unavailable, retaining other audio", error)
+            close()
+        }
+    }
+
+    override fun close() {
+        slot = -1
+        voices.forEach { it.close() }
+        voices.clear()
+        tracks.values.forEach { runCatching { it.close() } }
+        tracks.clear()
+    }
+}
+
+/** Three spatial main slots, independent lateral and depth pairs, and one short ascent per renderer. */
+internal class FireworkAudio(
+    owner: Entity,
+    private val surface: String,
+    random: Random = Random.Default,
+) : AutoCloseable {
+    private val voices = mutableListOf<SpatialSoundVoice>()
+    private val resources = mutableListOf<AudioResource>()
+    private val shots = arrayOfNulls<ProgramShot>(3)
+    private val ages = FloatArray(shots.size)
+    private val levels = FloatArray(shots.size)
+    private var nextVoice = 0
+    private val pitchShuffle = FireworkPitchShuffle(random)
+    private val embers = SpatialCompanions(surface, "ember",
+        1..FireworkSpatialMix.EmberCount, FireworkSpatialMix::assetFile)
+    private val depth = SpatialCompanions(surface, "depth",
+        FireworkSpatialMix.NearLane..FireworkSpatialMix.FarLane, FireworkSpatialMix::depthAssetFile)
+    private val ascent = SpatialCompanions(surface, "ascent", 0..0, FireworkSoundVariation::ascentFile)
+
+    init {
+        try {
+            repeat(shots.size) { index ->
+                voices += SpatialSoundVoice(owner, "firework-$surface-audio-$index",
+                    FireworkSpatialMix.MainLevel, FireworkSpatialMix.MainReverb)
+            }
+            repeat(FireworkSoundVariation.Count) { profile ->
+                repeat(FireworkSoundVariation.PitchCount) { pitch ->
+                    val filename = FireworkSoundVariation.assetFile(profile, pitch)
+                    resources += AudioResource.load("yanhe-$surface-firework-$profile-pitch-$pitch",
+                        "asset://audio/$filename", LoadType.FROM_ASSETS)
+                }
+            }
+            embers.load(owner)
+            depth.load(owner)
+            ascent.load(owner)
+            Log.i(Tag, "$surface ready profiles=${FireworkSoundVariation.Count} embers=${embers.size} depth=${depth.size} " +
+                "ascentAssets=${ascent.assetCount} ascentStyles=${FireworkSoundVariation.AscentCount} " +
+                "pitches=${FireworkSoundVariation.PitchCount} assets=${resources.size} voices=${voices.size}")
         } catch (error: Exception) {
             Log.e(Tag, "$surface prepare failed", error)
             close()
         }
     }
 
-    fun start(shot: ProgramShot, soundEnabled: Boolean) = control("start") {
-        if (source == null) return@control
-        selectVariation(FireworkSoundVariation.forSeed(shot.seed))
-        val selectedPlayer = controller ?: return@control
-        positionX = shot.position.x
-        updatePosition(0f)
-        muted = !soundEnabled
-        check(selectedPlayer.setVolume(if (muted) 0f else 1f)) { "Setting clip volume failed" }
-        check(selectedPlayer.play()) { "Starting prepared clip failed" }
-        active = true
-        paused = false
-        Log.i(Tag, "$surface start id=${shot.id} x=$positionX variation=$variation muted=$muted " +
-            "playing=${selectedPlayer.isPlaying()}")
+    fun startCue(round: List<ProgramShot>, shot: ProgramShot, enabled: Boolean, age: Float) {
+        // One shared ascent and reflection bed, one spatial main voice per launch point.
+        val lead = if (shot.formation.chase) round.minBy { it.delaySeconds }
+            else round.firstOrNull { it.position == LaunchPosition.Center } ?: round.first()
+        val level = 1f / kotlin.math.sqrt(round.size.toFloat())
+        start(shot, enabled, age, level, shot === lead)
     }
 
-    fun update(age: Float, isPaused: Boolean, soundEnabled: Boolean) = control("update") {
-        val player = controller ?: return@control
-        if (muted == soundEnabled) {
-            muted = !soundEnabled
-            check(player.setVolume(if (muted) 0f else 1f)) { "Changing clip volume failed" }
-            Log.i(Tag, "$surface muted=$muted")
+    fun start(shot: ProgramShot, soundEnabled: Boolean, ageSeconds: Float = 0f,
+              level: Float = 1f, companions: Boolean = true) = control("start") {
+        if (resources.size != FireworkSoundVariation.AssetCount || voices.size != shots.size) return@control
+        if (ageSeconds >= FireworkSpatialMix.EmberSeconds) return@control
+        val slot = nextVoice
+        nextVoice = (nextVoice + 1) % voices.size
+        val variation = FireworkSoundVariation.forShot(shot)
+        // A positive age aligns a newly crossed launch time. Pause/resume uses
+        // update() and keeps this selection, with no playback-rate changes.
+        val pitch = pitchShuffle.next(variation)
+        val resourceIndex = FireworkSoundVariation.assetIndex(variation, pitch)
+        val voice = voices[slot]
+        val age = ageSeconds.coerceAtLeast(0f)
+        levels[slot] = level
+        val gain = if (soundEnabled) level else 0f
+        voice.follow(shot, age, 0, pitch)
+        voice.prepare(resources[resourceIndex], loop = false, initialGain = gain)
+        val style = if (companions && ascent.size > 0 && FireworkSoundVariation.ascentActive(age))
+            pitchShuffle.nextAscent() else -1
+        if (companions) {
+            embers.prepare(shot, variation, slot, pitch, age, gain)
+            depth.prepare(shot, variation, slot, pitch, age, gain)
+            ascent.prepare(shot, style, slot, pitch, age, gain)
         }
-        if (!active) return@control
-        updatePosition(age)
-        if (paused != isPaused) {
-            check(if (isPaused) player.pause() else player.resume()) { "Changing audio pause state failed" }
-            paused = isPaused
-            Log.i(Tag, "$surface paused=$paused playing=${player.isPlaying()}")
+        voice.begin()
+        voice.seek(age)
+        if (companions) {
+            embers.begin()
+            depth.begin()
+            ascent.begin()
+            embers.seek(age)
+            depth.seek(age)
+            ascent.seek(age)
+        }
+        shots[slot] = shot
+        ages[slot] = age
+        Log.i(Tag, "$surface start id=${shot.id} profile=$variation pitch=$pitch " +
+            "pitchSemitones=${FireworkSoundVariation.pitchSemitones(pitch)} " +
+            "file=${FireworkSoundVariation.assetFile(variation, pitch)} voice=$slot " +
+            "ascentStyle=$style ascentFile=${if (style >= 0) FireworkSoundVariation.ascentFile(style, pitch) else "none"} " +
+            "ascentActive=${ascent.follows(slot)} " +
+            "spatialPair=${embers.follows(slot)} depthPair=${depth.follows(slot)} muted=${!soundEnabled}")
+    }
+
+    fun update(deltaSeconds: Float, isPaused: Boolean, soundEnabled: Boolean) = control("update") {
+        voices.forEachIndexed { index, voice ->
+            val shot = shots[index] ?: return@forEachIndexed
+            voice.pause(isPaused)
+            val gain = if (soundEnabled) levels[index] else 0f
+            voice.gain(gain)
+            if (!isPaused) ages[index] += deltaSeconds.coerceAtLeast(0f)
+            voice.follow(shot, ages[index], 0, 1)
+            embers.update(index, shot, ages[index], isPaused, gain)
+            depth.update(index, shot, ages[index], isPaused, gain)
+            ascent.update(index, shot, ages[index], isPaused, gain)
+            if (ages[index] >= FireworkSpatialMix.EmberSeconds) {
+                voice.stop()
+                shots[index] = null
+            }
         }
     }
 
-    private fun updatePosition(age: Float) {
-        val launch = (age / FireworkTiming.LaunchSeconds).coerceIn(0f, 1f)
-        source?.components?.get(TransformComponent::class.java)?.position =
-            Vector3(positionX, FireworkTiming.launchHeight(-0.15f, launch), 0f)
-    }
-
-    fun stop() = control("stop") {
-        val player = controller ?: return@control
-        if (active) {
-            check(player.stop()) { "Stopping clip failed" }
-            Log.i(Tag, "$surface stop playing=${player.isPlaying()}")
+    fun stop() {
+        embers.stop()
+        depth.stop()
+        ascent.stop()
+        voices.forEach { voice ->
+            runCatching { voice.stop() }.onFailure { Log.e(Tag, "$surface stop failed", it) }
         }
-        player.close()
-        controller = null
-        active = false
-        paused = false
-        Log.i(Tag, "$surface controller released")
-    }
-
-    private fun selectVariation(index: Int) {
-        if (index == variation && controller != null) return
-        controller?.close()
-        variation = index
-        controller = checkNotNull(source).prepareAudio(resources[index])
-        check(controller?.valid == true) { "Audio controller is invalid" }
-        Log.i(Tag, "$surface controller prepared variation=$variation")
+        shots.fill(null)
+        ages.fill(0f)
+        nextVoice = 0
     }
 
     private inline fun control(operation: String, action: () -> Unit) {
         try {
             action()
         } catch (error: Exception) {
-            // Audio failure is isolated from visual playback and releases its own resources.
             Log.e(Tag, "$surface $operation failed", error)
-            close()
+            stop()
         }
     }
 
     override fun close() {
-        val player = controller
-        controller = null
-        runCatching { if (active) player?.stop() }
-            .onFailure { Log.e(Tag, "$surface stop on close failed", it) }
-        active = false
-        paused = false
-        runCatching { player?.close() }.onFailure { Log.e(Tag, "$surface controller close failed", it) }
-        resources.forEach { clip ->
-            runCatching { clip.close() }.onFailure { Log.e(Tag, "$surface resource close failed", it) }
-        }
+        stop()
+        embers.close()
+        depth.close()
+        ascent.close()
+        voices.forEach { it.close() }
+        voices.clear()
+        resources.forEach { runCatching { it.close() } }
         resources.clear()
-        val entity = source
-        source = null
-        runCatching { if (entity?.valid == true) entity.destroy() }
-            .onFailure { Log.e(Tag, "$surface source close failed", it) }
-        if (entity != null) Log.i(Tag, "$surface closed")
     }
 
-    private companion object {
-        const val Tag = "YanheAudio"
-    }
+    private companion object { const val Tag = "YanheAudio" }
 }
 
-internal enum class HandheldSoundClip(val assetFile: String) {
-    Sparkle("handheld_sparkle.wav"),
-    Salvo("handheld_salvo.wav");
-
-    companion object {
-        fun forType(type: HandheldFireworkType): HandheldSoundClip = when (type) {
-            HandheldFireworkType.FairyWand,
-            HandheldFireworkType.LightPainting,
-            HandheldFireworkType.StarfallScepter -> Sparkle
-            HandheldFireworkType.Gatling,
-            HandheldFireworkType.FlameFan -> Salvo
-        }
-    }
-}
-
-/** Lazy spatial audio voice for handheld fireworks; prepares a controller only while pinched. */
+/** Four native loops and a two-voice, emission-triggered Gatling sound with bounded release. */
 internal class HandheldFireworkAudio(owner: Entity) : AutoCloseable {
-    private var source: Entity? = null
+    private val voices = mutableListOf<SpatialSoundVoice>()
     private val resources = mutableMapOf<HandheldSoundClip, AudioResource>()
-    private var controller: AudioPlayerController? = null
+    private val pulseAges = FloatArray(2) { HandheldSoundClip.SalvoDurationSeconds }
     private var activeClip: HandheldSoundClip? = null
-    private var playElapsed = 0f
-    private var playing = false
+    private var nextPulse = 0
+    private val envelope = HandheldSoundEnvelope()
 
     init {
         try {
-            val entity = Entity().apply { setName("firework-handheld-audio") }
-            source = entity
-            check(owner.addChild(entity))
-            entity.components[ObjectAudioComponent::class.java] = ObjectAudioComponent().apply {
-                volume = 0.72f
-                reverbVolume = 0.08f
-                distanceAttenuationMode = DistanceAttenuationMode.INVERSE_SQUARED
+            repeat(2) { index ->
+                voices += SpatialSoundVoice(owner, "firework-handheld-audio-$index", .59f, .07f)
             }
-            for (clip in HandheldSoundClip.entries) {
-                resources[clip] = AudioResource.load(
-                    "yanhe-handheld-${clip.name.lowercase()}",
-                    "asset://audio/${clip.assetFile}",
-                    LoadType.FROM_ASSETS,
-                )
+            HandheldSoundClip.entries.forEach { clip ->
+                resources[clip] = AudioResource.load("yanhe-handheld-${clip.name.lowercase()}",
+                    "asset://audio/${clip.assetFile}", LoadType.FROM_ASSETS)
             }
-            Log.i(Tag, "handheld ready clips=${resources.size} controller=deferred")
+            Log.i(Tag, "handheld ready clips=${resources.size} voices=${voices.size} nativeLoop=true")
         } catch (error: Exception) {
             Log.e(Tag, "handheld prepare failed", error)
             close()
         }
     }
 
-    fun update(type: HandheldFireworkType, emitter: Vector3, deltaSeconds: Float, soundEnabled: Boolean) {
-        if (!soundEnabled || source == null) {
+    /** Called even after the last visual spark so a release cannot get stranded. */
+    fun advance(deltaSeconds: Float, soundEnabled: Boolean) = control {
+        if (!soundEnabled) {
             stop()
-            return
+            return@control
         }
-        val clip = HandheldSoundClip.forType(type)
-        try {
-            source?.components?.get(TransformComponent::class.java)?.position = emitter
-            if (activeClip != clip || controller == null) {
-                stop()
-                val resource = resources[clip] ?: return
-                val prepared = checkNotNull(source).prepareAudio(resource)
-                check(prepared.valid) { "Handheld audio controller is invalid" }
-                controller = prepared
-                activeClip = clip
-                playElapsed = 0f
-                check(prepared.setVolume(1f)) { "Setting handheld clip volume failed" }
-                check(prepared.play()) { "Starting handheld clip failed" }
-                playing = true
-                Log.i(Tag, "handheld start type=$type clip=${clip.assetFile}")
-            } else {
-                playElapsed += deltaSeconds
-                if (playElapsed >= LoopRetriggerSeconds) {
-                    playElapsed = 0f
-                    val player = controller ?: return
-                    player.stop()
-                    check(player.play()) { "Restarting handheld clip failed" }
-                }
+        val delta = deltaSeconds.coerceAtLeast(0f)
+        val clip = activeClip ?: return@control
+        if (clip == HandheldSoundClip.Salvo) {
+            voices.forEachIndexed { index, voice ->
+                pulseAges[index] += delta
+                if (voice.active && pulseAges[index] >= HandheldSoundClip.SalvoDurationSeconds) voice.stop()
             }
-        } catch (error: Exception) {
-            Log.e(Tag, "handheld update failed", error)
-            stop()
+            if (envelope.releasing && voices.none { it.active }) activeClip = null
+        } else {
+            val gain = envelope.advance(delta, clip.releaseSeconds)
+            voices.firstOrNull()?.gain(gain)
+            if (envelope.releasing && gain <= 0f) stop()
         }
     }
 
+    fun update(type: HandheldFireworkType, emitter: Vector3, soundEnabled: Boolean, emissions: Int) = control {
+        if (!soundEnabled || resources.size != HandheldSoundClip.entries.size || voices.size != 2) return@control
+        val clip = HandheldSoundClip.forType(type)
+        if (activeClip != clip) {
+            stop()
+            activeClip = clip
+            if (clip != HandheldSoundClip.Salvo) {
+                voices[0].position(emitter)
+                voices[0].play(resources.getValue(clip), loop = true, initialGain = 0f)
+            }
+            Log.i(Tag, "handheld start type=$type clip=${clip.assetFile}")
+        }
+        envelope.hold()
+        if (clip == HandheldSoundClip.Salvo) {
+            // Coalesce catch-up emissions within a frame instead of stacking a burst of late sounds.
+            if (emissions > 0) {
+                val slot = nextPulse
+                nextPulse = (nextPulse + 1) % voices.size
+                voices[slot].position(emitter)
+                voices[slot].play(resources.getValue(clip), loop = false, initialGain = .86f)
+                pulseAges[slot] = 0f
+            }
+        } else {
+            voices[0].position(emitter)
+        }
+    }
+
+    fun release() {
+        envelope.release()
+    }
+
     fun stop() {
-        val player = controller ?: return
-        controller = null
+        voices.forEach { runCatching { it.stop() }.onFailure { Log.e(Tag, "handheld stop failed", it) } }
         activeClip = null
-        playElapsed = 0f
-        val wasPlaying = playing
-        playing = false
-        runCatching { if (wasPlaying) player.stop() }
-        runCatching { player.close() }
-        Log.i(Tag, "handheld controller released")
+        envelope.reset()
+        nextPulse = 0
+        pulseAges.fill(HandheldSoundClip.SalvoDurationSeconds)
+    }
+
+    private inline fun control(action: () -> Unit) {
+        try { action() } catch (error: Exception) {
+            Log.e(Tag, "handheld audio failed", error)
+            stop()
+        }
     }
 
     override fun close() {
         stop()
-        resources.values.forEach { clip ->
-            runCatching { clip.close() }.onFailure { Log.e(Tag, "handheld resource close failed", it) }
-        }
+        voices.forEach { it.close() }
+        voices.clear()
+        resources.values.forEach { runCatching { it.close() } }
         resources.clear()
-        val entity = source
-        source = null
-        runCatching { if (entity?.valid == true) entity.destroy() }
-            .onFailure { Log.e(Tag, "handheld source close failed", it) }
-        if (entity != null) Log.i(Tag, "handheld closed")
     }
 
     private companion object {
         const val Tag = "YanheAudio"
-        const val LoopRetriggerSeconds = 1.12f
     }
 }

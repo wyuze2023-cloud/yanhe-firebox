@@ -9,6 +9,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.graphics.Color
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.IntState
@@ -23,10 +27,12 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.yanhe.fireworks.R
+import com.pico.spatial.core.ecs.DrawOrderGroup
 import com.pico.spatial.core.ecs.Entity
 import com.pico.spatial.core.ecs.TransformComponent
 import com.pico.spatial.core.math.Vector3
 import com.pico.spatial.ui.design.Button
+import com.pico.spatial.ui.design.ButtonDefaults
 import com.pico.spatial.ui.design.PicoTheme
 import com.pico.spatial.ui.design.Text
 import com.pico.spatial.ui.design.ToggleButton
@@ -34,6 +40,8 @@ import com.pico.spatial.ui.design.windows.Toolbar
 import com.pico.spatial.ui.foundation.content.SpatialView
 import com.pico.spatial.ui.foundation.dsl.registerSystem
 import com.pico.spatial.ui.foundation.dsl.unregisterSystem
+
+private const val CaseHintId = "case-guide"
 
 private enum class VolumeMode {
     Burst,
@@ -44,11 +52,12 @@ private enum class VolumeMode {
     Program,
 }
 
-private val VolumeFireworkScale = 0.56f
-private val VolumeFireworkOffset = Vector3(0f, -0.03f, 0f)
+private val VolumeFireworkScale = DisplayCase.PreviewScale
+private val VolumeFireworkOffset = Vector3(0f, DisplayCase.PreviewY, 0f)
 
 private class VolumeScene {
     lateinit var owner: Entity
+    var hint: Entity? = null
     var burst: BurstFirework? = null
     var pointRing: PointRing? = null
     var continuousFirework: ContinuousFirework? = null
@@ -80,16 +89,43 @@ internal fun FireworkVolume(
     burstRequest: IntState,
     program: FireworkProgram,
     previewShot: ProgramShot,
+    guide: SpatialGuide,
     onReturn: () -> Unit,
     paused: Boolean = false,
+    previewWhole: Boolean,
+    canEnter: Boolean,
+    stageError: Boolean,
+    onEnter: () -> Unit,
 ) {
+    DisposableEffect(guide) {
+        guide.finish(GuideStop.Home)
+        onDispose { guide.finish(GuideStop.Case) }
+    }
     val replay = remember { mutableIntStateOf(0) }
     val launch = burstRequest.intValue
-    var mode by remember(launch) { mutableStateOf(VolumeMode.Burst) }
+    var mode by remember(launch) { mutableStateOf(if (previewWhole) VolumeMode.Program else VolumeMode.Burst) }
+    // The ECS renderer keeps this object for the entire window lifetime.
     val playback = remember { ProgramPlayback() }
+    androidx.compose.runtime.LaunchedEffect(launch) {
+        if (previewWhole && !paused) playback.play(program) else playback.stop()
+    }
     val debuggable = LocalContext.current.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
     var experimentsOpen by remember { mutableStateOf(false) }
-    FireworkScene(launch + replay.intValue, previewShot, mode, playback, paused)
+    var caseVisible by remember { mutableStateOf(true) }
+    val status = when (mode) {
+        VolumeMode.Program -> {
+            val shots = playback.run?.shots ?: program.shots
+            stringResource(R.string.volume_program_progress, playback.launched, shots.size)
+        }
+        VolumeMode.Burst -> stringResource(
+            R.string.volume_shot_caption,
+            stringResource(previewShot.recipe?.pattern?.title ?: previewShot.shape.title),
+            stringResource(if (previewShot.recipe != null) R.string.ai_firework else previewShot.palette.title),
+            stringResource(previewShot.position.title),
+        )
+        else -> stringResource(R.string.firework_experiments)
+    }
+    FireworkScene(launch + replay.intValue, previewShot, mode, playback, paused, caseVisible, status, guide)
     Toolbar {
         Column(
             modifier = Modifier.padding(horizontal = 18.dp, vertical = 14.dp),
@@ -97,10 +133,7 @@ internal fun FireworkVolume(
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Text(
-                stringResource(
-                    if (mode == VolumeMode.Program) R.string.volume_program_snapshot
-                    else R.string.volume_selected_shot_sync,
-                ),
+                status,
                 style = PicoTheme.typography.titleSmall,
                 color = PicoTheme.colorScheme.labelPrimary,
             )
@@ -117,19 +150,30 @@ internal fun FireworkVolume(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Button(enabled = !paused, onClick = {
+                Button(enabled = canEnter, onClick = onEnter) {
+                    Text(if (mode == VolumeMode.Program && playback.run?.shots?.let { it != program.shots } == true)
+                        "放映最新节目" else "沉浸放映")
+                }
+                if (!previewWhole) Button(enabled = !paused, onClick = {
                     mode = VolumeMode.Burst
                     replay.intValue++
                 }) {
                     Text(stringResource(R.string.replay_3d_firework))
                 }
-                if (debuggable) {
-                    ToggleButton(checked = experimentsOpen, onCheckedChange = { experimentsOpen = it }) {
+                ToggleButton(size = ButtonDefaults.Regular, checked = caseVisible, enabled = !paused, onCheckedChange = {
+                    caseVisible = it
+                    guide.finish(GuideStop.Case)
+                }) {
+                    Text(stringResource(R.string.volume_case))
+                }
+                if (debuggable && !previewWhole) {
+                    ToggleButton(size = ButtonDefaults.Regular, checked = experimentsOpen, onCheckedChange = { experimentsOpen = it }) {
                         Text(stringResource(R.string.firework_experiments))
                     }
                 }
             }
-            if (experimentsOpen) Row(
+            if (stageError) Text(stringResource(R.string.stage_open_failed))
+            if (experimentsOpen && !previewWhole) Row(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -151,7 +195,7 @@ internal fun FireworkVolume(
                 ) {
                     Text(stringResource(R.string.continuous_firework))
                 }
-                if (debuggable) {
+                if (debuggable && !previewWhole) {
                     ToggleButton(
                         checked = mode == VolumeMode.Benchmark,
                         onCheckedChange = { mode = if (it) VolumeMode.Benchmark else VolumeMode.Burst },
@@ -171,13 +215,18 @@ private fun FireworkScene(
     mode: VolumeMode,
     playback: ProgramPlayback,
     paused: Boolean,
+    caseVisible: Boolean,
+    status: String,
+    guide: SpatialGuide,
 ) {
+    val guiding = !paused && guide.wants(GuideStop.Case)
     val scene = remember { VolumeScene() }
     val animated = !paused && (mode == VolumeMode.Continuous || mode == VolumeMode.Benchmark)
     val showProgram = !paused && mode == VolumeMode.Program
     SpatialView(
         modifier = Modifier.fillMaxSize(),
         initial = { content, _ ->
+            val order = DrawOrderGroup.create()
             scene.owner = Entity().apply { setName("firework-volume-root") }
             content.addEntity(scene.owner)
             val burstRoot = Entity().apply {
@@ -188,7 +237,7 @@ private fun FireworkScene(
             }
             check(scene.owner.addChild(burstRoot))
             burstRoot.components[BurstFirework::class.java] =
-                BurstFirework(burstRoot).also { scene.burst = it }
+                BurstFirework(burstRoot, order, scene.field).also { scene.burst = it }
             val programRoot = Entity().apply {
                 setName("firework-volume-program-root")
                 components[TransformComponent::class.java]?.apply {
@@ -199,12 +248,15 @@ private fun FireworkScene(
             }
             check(scene.owner.addChild(programRoot))
             programRoot.components[ProgramRenderer::class.java] =
-                ProgramRenderer(programRoot, playback, "volume").also { scene.programRenderer = it }
+                ProgramRenderer(programRoot, playback, "volume", order, scene.field).also { scene.programRenderer = it }
             scene.programRoot = programRoot
-            scene.field.initialize()
+            scene.field.initialize(order)
             scene.field.entity.apply {
                 setName("firework-volume-field")
-                components[TransformComponent::class.java]?.scaleVector = Vector3(0.8f, 0.8f, 0.8f)
+                components[TransformComponent::class.java]?.apply {
+                    scaleVector = Vector3(VolumeFireworkScale, VolumeFireworkScale, VolumeFireworkScale)
+                    position = VolumeFireworkOffset
+                }
                 enabled = false
             }
             scene.field.entity.components[AccessibilityComponent::class.java] =
@@ -214,11 +266,32 @@ private fun FireworkScene(
             content.setAccessibilityActions(scene.field.entity, "scene.volume_field") {}
             check(scene.owner.addChild(scene.field.entity))
         },
-        update = { _, _ ->
+        update = { content, attachments ->
+            // In the same dynamic world scale as the case, above its front bevel.
+            if (guiding) {
+                attachments.entity(CaseHintId)?.takeIf { it !== scene.hint }?.let { panel ->
+                    panel.components[AccessibilityComponent::class.java] =
+                        AccessibilityComponent(label = "亚克力盒指引", value = "侧身观察、隐藏外壳和沉浸放映").apply {
+                            isAccessibilityElement = true
+                        }
+                    content.setAccessibilityActions(panel, "scene.case_guide") {}
+                    panel.components[TransformComponent::class.java]?.apply {
+                        position = Vector3(0f, VolumeFireworkOffset.y + DisplayCase.Top * VolumeFireworkScale + .070f,
+                            DisplayCase.HalfDepth * VolumeFireworkScale)
+                        scaleVector = Vector3(1.60f, 1.60f, 1.60f)
+                    }
+                    content.addEntity(panel)
+                    scene.hint = panel
+                }
+            } else scene.hint = null
             scene.owner.enabled = !paused
-            scene.field.entity.enabled = showProgram
+            scene.burst?.setSoundEnabled(playback.soundEnabled)
+            scene.field.entity.enabled = showProgram || (!paused && mode == VolumeMode.Burst)
+            scene.field.setCaseOpacity(if (caseVisible) 1f else 0f)
+            scene.field.entity.components[AccessibilityComponent::class.java]?.value = status
             scene.programRoot?.enabled = showProgram
             if (paused) {
+                scene.burst?.stop()
                 scene.continuousFirework?.stop()
                 return@SpatialView
             }
@@ -259,13 +332,32 @@ private fun FireworkScene(
                         scene.burst?.let { burst ->
                             Trace.beginSection("Yanhe: attach 3D burst")
                             try {
-                                burst.play(previewShot)
+                                // Editing the preview stays quiet. Explicit replay has sound.
+                                burst.play(previewShot, withSound = burstRequest != scene.playedRequest)
                                 scene.playedRequest = burstRequest
                                 scene.playedShot = previewShot
                             } finally {
                                 Trace.endSection()
                             }
                         }
+                    }
+                }
+            }
+        },
+        attachments = {
+            if (guiding) AttachmentPanel(id = CaseHintId) {
+                PicoTheme {
+                    Row(Modifier.background(Color(0xEF142039), RoundedCornerShape(22.dp))
+                        .padding(horizontal = 18.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Column(Modifier.width(340.dp)) {
+                            Text("亚克力盒  ·  侧身看看烟花的纵深", color = Color(0xFFFFE5AB),
+                                style = PicoTheme.typography.titleSmall)
+                            Text("下方「亚克力盒」可隐藏外壳。\n点「沉浸放映」进入夜空。",
+                                style = PicoTheme.typography.bodyMedium, color = Color.White)
+                        }
+                        Button(size = ButtonDefaults.Small, onClick = { guide.finish(GuideStop.Case) }) { Text("收起提示") }
                     }
                 }
             }

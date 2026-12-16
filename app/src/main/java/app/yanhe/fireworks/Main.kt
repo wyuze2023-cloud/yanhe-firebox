@@ -29,6 +29,7 @@ import com.pico.spatial.ui.foundation.dsl.WorldScale
 import com.pico.spatial.ui.platform.LengthUnit
 import com.pico.spatial.ui.platform.containers.LocalSpatialNavigator
 import com.pico.spatial.ui.platform.containers.OpenStageResult
+import com.pico.spatial.ui.foundation.dsl.Immersion
 import com.pico.spatial.ui.platform.containers.StageStyle
 import com.pico.spatial.ui.foundation.dsl.Stage
 import kotlinx.coroutines.CancellationException
@@ -44,6 +45,8 @@ private const val FireworkStageId = "firework-stage"
 fun mainApp(scope: SpatialAppScope) =
     with(scope) {
         val burstRequest = mutableIntStateOf(0)
+        val previewWhole = mutableStateOf(false)
+        val stageDraftName = mutableStateOf<String?>(null)
         val stageVisible = mutableStateOf(false)
         val preview = FireworkPreviewState()
         val program = FireworkProgramState()
@@ -52,6 +55,36 @@ fun mainApp(scope: SpatialAppScope) =
         var editorCount = 0
         // Return navigation must outlive the Stage composition.
         val navigationScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+        var opening by mutableStateOf(false)
+        var showError by mutableStateOf(false)
+        // Both windows can request a show. The navigator may dispose the source window
+        // before openStage returns, so keep the request and its lock at application scope.
+        fun enterStage(showcase: Boolean, open: suspend () -> OpenStageResult) {
+            if (!opening && !stageVisible.value) {
+                opening = true
+                showError = false
+                stageShowcase.value = showcase
+                stageDraftName.value = if (showcase && program.draftPreview != null) program.draftTitle else null
+                stageProgram.value = if (showcase) program.viewingProgram else program.program
+                navigationScope.launch {
+                    try {
+                        val result = open()
+                        showError = result != OpenStageResult.Allowed
+                        if (showError) stageVisible.value = false
+                        if (showError) Log.w("YanheStage", "Opening Stage was rejected: $result")
+                    } catch (cancelled: CancellationException) {
+                        stageVisible.value = false
+                        throw cancelled
+                    } catch (error: Exception) {
+                        stageVisible.value = false
+                        showError = true
+                        Log.e("YanheStage", "Opening Stage failed", error)
+                    } finally {
+                        opening = false
+                    }
+                }
+            }
+        }
         DefaultWindowContainer {
             DisposableEffect(Unit) {
                 editorCount++
@@ -59,18 +92,17 @@ fun mainApp(scope: SpatialAppScope) =
             }
             val context = LocalContext.current.applicationContext
             LaunchedEffect(program) {
+                program.guide.connect(context)
                 program.initialize(ProgramStore(File(context.filesDir, "program.json")), navigationScope)
             }
             val navigator = LocalSpatialNavigator.current
             val scope = rememberCoroutineScope()
-            var opening by remember { mutableStateOf(false) }
-            var showError by remember { mutableStateOf(false) }
             var volumeOpenFailed by remember { mutableStateOf(false) }
             PicoTheme {
                 HomePage(
                     preview = preview,
                     program = program,
-                    onLaunch3d = {
+                    onLaunch3d = { whole ->
                         if (!opening) {
                             opening = true
                             volumeOpenFailed = false
@@ -81,6 +113,7 @@ fun mainApp(scope: SpatialAppScope) =
                                         navigator.closeStage()
                                         stageVisible.value = false
                                     }
+                                    previewWhole.value = whole
                                     burstRequest.intValue++
                                     navigator.openWindowContainer(FireworkVolumeId, tag = FireworkVolumeId)
                                 } catch (cancelled: CancellationException) {
@@ -95,29 +128,9 @@ fun mainApp(scope: SpatialAppScope) =
                         }
                     },
                     onOpenStage = { showcase ->
-                        if (!opening) {
-                            opening = true
-                            showError = false
-                            stageShowcase.value = showcase
-                            stageProgram.value = if (showcase) FireworkProgram.showcase() else program.program
-                            stageVisible.value = true
-                            scope.launch {
-                                try {
-                                    val result = navigator.openStage(FireworkStageId, StageStyle.Mixed)
-                                    showError = result != OpenStageResult.Allowed
-                                    if (showError) stageVisible.value = false
-                                    if (showError) Log.w("YanheStage", "Opening Stage was rejected: $result")
-                                } catch (cancelled: CancellationException) {
-                                    stageVisible.value = false
-                                    throw cancelled
-                                } catch (error: Exception) {
-                                    stageVisible.value = false
-                                    showError = true
-                                    Log.e("YanheStage", "Opening Stage failed", error)
-                                } finally {
-                                    opening = false
-                                }
-                            }
+                        enterStage(showcase) {
+                            navigator.openStage(FireworkStageId,
+                                if (showcase) StageStyle.Progressive else StageStyle.Mixed)
                         }
                     },
                     openingStage = opening,
@@ -144,23 +157,38 @@ fun mainApp(scope: SpatialAppScope) =
             PicoTheme {
                 FireworkVolume(
                     burstRequest,
-                    program.program,
+                    program.viewingProgram,
                     volumePreviewShot,
+                    guide = program.guide,
                     onReturn = { navigator.closeWindowContainer(FireworkVolumeId, tag = FireworkVolumeId) },
                     paused = stageVisible.value,
+                    previewWhole = previewWhole.value,
+                    stageError = showError,
+                    canEnter = program.ready && !opening && !stageVisible.value,
+                    onEnter = {
+                        enterStage(true) {
+                            navigator.openStage(FireworkStageId, StageStyle.Progressive)
+                        }
+                    },
                 )
             }
         }
-        Stage(id = FireworkStageId) {
+        // At zero the system hides the exit panel along with the scene.
+        Stage(id = FireworkStageId, immersion = Immersion(default = 100, min = 10, max = 100)) {
             PicoTheme {
                 FireworkStage(
                     MainWindowId,
                     FireworkVolumeId,
                     stageProgram.value ?: program.program,
                     navigationScope,
+                    // A rejected request must leave the volume's clock and renderer intact.
+                    onOpened = { stageVisible.value = true },
                     onClosed = { stageVisible.value = false },
                     hasEditor = { editorCount > 0 },
+                    programState = program,
+                    previewShot = program.volumePreviewShot(preview.snapshot()),
                     showcase = stageShowcase.value,
+                    draftName = stageDraftName.value,
                 )
             }
         }

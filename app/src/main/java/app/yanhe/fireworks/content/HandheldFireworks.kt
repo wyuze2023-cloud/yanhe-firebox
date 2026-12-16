@@ -8,28 +8,27 @@ import app.yanhe.fireworks.R
 import com.pico.spatial.core.ecs.BoundingBox
 import com.pico.spatial.core.ecs.Component
 import com.pico.spatial.core.ecs.DrawOrderGroup
-import com.pico.spatial.core.ecs.DrawOrderGroupComponent
 import com.pico.spatial.core.ecs.Entity
 import com.pico.spatial.core.ecs.EntityQueryCondition
-import com.pico.spatial.core.ecs.ModelComponent
 import com.pico.spatial.core.ecs.SceneUpdateContext
 import com.pico.spatial.core.ecs.System
-import com.pico.spatial.core.ecs.TransformComponent
-import com.pico.spatial.core.ecs.resource.BlendingMode
-import com.pico.spatial.core.ecs.resource.MeshResource
 import com.pico.spatial.core.ecs.resource.RawMeshBufferWriter
-import com.pico.spatial.core.ecs.resource.UnlitMaterial
-import com.pico.spatial.core.math.Color4
 import com.pico.spatial.core.math.Quat
 import com.pico.spatial.core.math.Vector3
+import com.pico.spatial.tracking.hand.HandAim
+import com.pico.spatial.tracking.hand.HandJoint
 import com.pico.spatial.tracking.hand.HandPinch
+import com.pico.spatial.tracking.hand.HandPose
 import com.pico.spatial.tracking.hand.HandTrackingData
 import com.pico.spatial.tracking.hand.HandTrackingProvider
 import com.pico.spatial.ui.foundation.dsl.registerSystem
 import com.pico.spatial.ui.foundation.dsl.unregisterSystem
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.cos
+import kotlin.math.exp
 import kotlin.math.sin
+import kotlin.math.sqrt
 import kotlin.random.Random
 import java.nio.ByteBuffer
 
@@ -48,20 +47,52 @@ internal data class HandheldEffectProfile(
 }
 
 private const val MaximumSparkLifetimeScale = 1.28f
-internal const val HandheldSparkCapacity = 256
+internal const val HandheldSparkCapacity = 1280
+
+/** Distribute a profile's existing budget over its interval, including light-painting bridges. */
+internal class HandheldEmissionClock {
+    private var next = 0.0
+    private var slot = 0
+
+    fun reset() {
+        next = 0.0
+        slot = 0
+    }
+
+    fun advance(type: HandheldFireworkType, delta: Float, emit: (Int, Float) -> Unit): Int {
+        val profile = type.effectProfile
+        val total = profile.batchSize + profile.bridgeSparksPerEmission
+        val period = profile.intervalSeconds.toDouble() / total
+        var pulses = 0
+        while (next < delta) {
+            if (slot == 0) pulses++
+            // Visit widely spaced angles successively so the fan doesn't sweep from side to side.
+            val index = when (type) {
+                HandheldFireworkType.FlameFan -> slot * 29 % total
+                HandheldFireworkType.LightPainting -> slot * 5 % total
+                else -> slot
+            }
+            emit(index, delta - next.toFloat())
+            slot = (slot + 1) % total
+            next += period
+        }
+        next -= delta
+        return pulses
+    }
+}
 
 internal enum class HandheldFireworkType(
     @StringRes val title: Int,
     val effectProfile: HandheldEffectProfile,
 ) {
-    FairyWand(R.string.handheld_fairy_wand, HandheldEffectProfile(0.045f, 3, 0.72f, 1.20f, 0.007f)),
-    Gatling(R.string.handheld_gatling, HandheldEffectProfile(0.14f, 9, 0.68f, 0.48f, 0.008f)),
-    FlameFan(R.string.handheld_flame_fan, HandheldEffectProfile(0.12f, 8, 0.62f, 1.75f, 0.009f)),
+    FairyWand(R.string.handheld_fairy_wand, HandheldEffectProfile(0.036f, 24, 0.78f, 1.15f, 0.0072f)),
+    Gatling(R.string.handheld_gatling, HandheldEffectProfile(0.11f, 72, 0.72f, 0.45f, 0.0085f)),
+    FlameFan(R.string.handheld_flame_fan, HandheldEffectProfile(0.095f, 68, 0.68f, 1.65f, 0.0095f)),
     LightPainting(
         R.string.handheld_light_painting,
-        HandheldEffectProfile(0.034f, 2, 1.25f, 0.34f, 0.006f, bridgeSparksPerEmission = 3),
+        HandheldEffectProfile(0.026f, 12, 1.32f, 0.30f, 0.0062f, bridgeSparksPerEmission = 5),
     ),
-    StarfallScepter(R.string.handheld_starfall_scepter, HandheldEffectProfile(0.15f, 5, 1.08f, 2.15f, 0.009f)),
+    StarfallScepter(R.string.handheld_starfall_scepter, HandheldEffectProfile(0.12f, 52, 1.15f, 2.10f, 0.0092f)),
 }
 
 internal class HandheldFireworkSystem : System() {
@@ -93,26 +124,18 @@ internal class HandheldFirework(
         drawOrderGroup = drawOrderGroup,
         writer = sparkWriter,
     )
-    private val handle = Entity().apply { setName("handheld-firework-prop") }
-    private val propMeshes = mutableListOf<MeshResource>()
-    private val propMaterials = mutableListOf<UnlitMaterial>()
-    private val propParts = mutableListOf<Entity>()
     private var selectedType: HandheldFireworkType? = null
     private var elapsed = 0f
-    private var emitElapsed = 0f
+    private val emissionClock = HandheldEmissionClock()
     private var nextSpark = 0
     private var activeSparkCount = 0
+    private var peakSparkCount = 0
     private var meshNeedsClear = false
     private var holding = false
-    private var previousEmitter = Vector3.ZERO
-    private var hasPreviousEmitter = false
+    private var previousFrame: EmissionFrame? = null
+    private var previousHand: String? = null
     private var soundEnabled = true
     private val audio = HandheldFireworkAudio(owner)
-
-    init {
-        handle.enabled = false
-        check(owner.addChild(handle))
-    }
 
     fun setSoundEnabled(enabled: Boolean) {
         soundEnabled = enabled
@@ -121,137 +144,171 @@ internal class HandheldFirework(
 
     fun select(type: HandheldFireworkType?) {
         if (selectedType == type) return
+        if (selectedType != null) Log.i(Tag, "Handheld peak type=$selectedType active=$peakSparkCount")
+        peakSparkCount = 0
         selectedType = type
         holding = false
-        emitElapsed = 0f
-        hasPreviousEmitter = false
-        handle.enabled = false
+        emissionClock.reset()
+        previousFrame = null
         audio.stop()
-        clearProp()
-        if (type != null) createProp(type)
         Log.i(Tag, "Selected handheld firework=$type")
     }
 
     fun advance(deltaSeconds: Float) {
+        audio.advance(deltaSeconds.coerceIn(0f, 0.05f), soundEnabled)
         if (selectedType == null && activeSparkCount == 0 && !meshNeedsClear) return
         val delta = deltaSeconds.coerceIn(0f, 0.05f)
         elapsed += delta
+        advanceSparks(delta)
         val type = selectedType
         val data = if (type == null) null else provider.latestData
         val grip = activeGrip(data)
-        val pose = grip?.pinchPose
-        holding = type != null && pose != null
-        handle.enabled = holding
-
-        if (holding && pose != null) {
-            val transform = handle.components[TransformComponent::class.java]
-            transform?.position = owner.convertPositionFrom(pose.position, null)
-            val rotation = owner.convertRotationFrom(pose.rotation, null)
-            transform?.setQuaternion(rotation)
-            val emitter = owner.convertPositionFrom(
-                pose.position + rotate(pose.rotation, LocalEmitterOffset),
-                null,
-            )
-            emitElapsed += delta
-            val config = type!!.effectProfile
-            var emitted = 0
-            while (emitElapsed >= config.intervalSeconds && emitted < 3) {
-                emitElapsed -= config.intervalSeconds
-                emit(type, emitter, rotation)
-                emitted++
-            }
-            previousEmitter = emitter
-            hasPreviousEmitter = true
-            audio.update(type, emitter, delta, soundEnabled)
-        } else {
-            emitElapsed = 0f
-            hasPreviousEmitter = false
-            audio.stop()
+        val wasHolding = holding
+        holding = type != null && grip != null
+        if (wasHolding && !holding) {
+            Log.i(Tag, "Handheld peak type=$type active=$peakSparkCount")
         }
 
-        advanceSparks(delta)
+        if (holding && grip != null) {
+            val frame = buildEmissionFrame(grip)
+            if (!wasHolding) {
+                Log.i(
+                    Tag,
+                    "Handheld pinch start type=$type hand=${grip.handLabel} dir=(${frame.forward.x},${frame.forward.y},${frame.forward.z})",
+                )
+            }
+            val previous = if (previousHand == grip.handLabel) previousFrame else null
+            if (previous == null) emissionClock.reset()
+            val emitted = emissionClock.advance(type!!, delta) { index, age ->
+                val sample = interpolateEmission(previous, frame, 1f - age / delta)
+                emit(type, sample, index, age)
+            }
+            previousFrame = frame
+            previousHand = grip.handLabel
+            audio.update(type, frame.origin, soundEnabled, emissions = emitted)
+        } else {
+            previousFrame = null
+            audio.release()
+        }
+
+        if (type != null) {
+            val selectedSparkCount = sparks.count { it.active && it.type == type }
+            peakSparkCount = maxOf(peakSparkCount, selectedSparkCount)
+        }
         if (activeSparkCount > 0 || meshNeedsClear) {
-            check(sparkMesh.update(sparkWriter)) { "Handheld spark mesh update was rejected" }
-            meshNeedsClear = activeSparkCount > 0
+            when (sparkMesh.updateAnimation(sparkWriter)) {
+                MeshWrite.Updated -> {
+                    if (!sparkMesh.entity.enabled) sparkMesh.entity.enabled = true
+                    meshNeedsClear = activeSparkCount > 0
+                }
+                MeshWrite.Deferred -> meshNeedsClear = true
+                MeshWrite.Failed -> {
+                    Log.e(Tag, "Consecutive handheld mesh writes rejected, hiding stale sparks")
+                    sparkMesh.entity.enabled = false
+                    meshNeedsClear = false
+                }
+            }
         }
     }
 
     override fun close() {
         audio.close()
-        clearProp()
-        if (handle.valid) handle.destroy()
         sparkMesh.close()
     }
 
-    private fun activeGrip(data: HandTrackingData?): HandPinch? {
+    private fun activeGrip(data: HandTrackingData?): ActivePinch? {
         if (data == null) return null
-        return sequenceOf(data.rightPinch, data.leftPinch)
-            .filterNotNull()
-            .firstOrNull { it.isReady && it.pinchValue >= PinchThreshold }
+        val right = data.rightPinch
+        if (right != null && right.isReady && right.pinchValue >= PinchThreshold) {
+            return ActivePinch("right", right, data.right, data.rightAim)
+        }
+        val left = data.leftPinch
+        if (left != null && left.isReady && left.pinchValue >= PinchThreshold) {
+            return ActivePinch("left", left, data.left, data.leftAim)
+        }
+        return null
     }
 
-    private fun emit(type: HandheldFireworkType, origin: Vector3, rotation: Quat) {
+    private fun buildEmissionFrame(grip: ActivePinch): EmissionFrame {
+        val pinchPos = owner.convertPositionFrom(grip.pinch.pinchPose.position, null)
+        val wristPos = grip.handPose?.joint(HandJoint.Index.WRIST)?.position?.let {
+            owner.convertPositionFrom(it, null)
+        }
+        val palmPos = grip.handPose?.joint(HandJoint.Index.PALM)?.position?.let {
+            owner.convertPositionFrom(it, null)
+        }
+        val fallbackRotation = if (grip.aim != null && grip.aim.isReady) {
+            owner.convertRotationFrom(grip.aim.aimPose.rotation, null)
+        } else {
+            owner.convertRotationFrom(grip.pinch.pinchPose.rotation, null)
+        }
+        val fallbackForward = rotate(fallbackRotation, Vector3(0f, 0f, -1f))
+        return computeEmissionFrame(
+            pinchPos = pinchPos,
+            wristPos = wristPos,
+            palmPos = palmPos,
+            fallbackForward = fallbackForward,
+            forwardOffset = PinchTipForwardOffset,
+        )
+    }
+
+    private fun emit(type: HandheldFireworkType, frame: EmissionFrame, index: Int, age: Float) {
         val config = type.effectProfile
-        repeat(config.batchSize) { index ->
-            val localStart = when (type) {
-                HandheldFireworkType.FairyWand -> Vector3(random.nextFloat(-0.012f, 0.012f), 0f, random.nextFloat(-0.012f, 0.012f))
-                HandheldFireworkType.Gatling -> Vector3(random.nextFloat(-0.018f, 0.018f), 0f, random.nextFloat(-0.018f, 0.018f))
-                HandheldFireworkType.FlameFan -> Vector3(0f, 0f, random.nextFloat(-0.018f, 0.018f))
-                HandheldFireworkType.LightPainting -> Vector3(
-                    random.nextFloat(-0.01f, 0.01f),
-                    0f,
-                    random.nextFloat(-0.01f, 0.01f),
-                )
-                HandheldFireworkType.StarfallScepter -> Vector3(random.nextFloat(-0.014f, 0.014f), 0f, random.nextFloat(-0.014f, 0.014f))
-            }
-            val direction = when (type) {
-                HandheldFireworkType.FairyWand -> Vector3(
-                    random.nextFloat(-0.62f, 0.62f),
-                    random.nextFloat(0.20f, 0.82f),
-                    random.nextFloat(-0.62f, 0.62f),
-                )
-                HandheldFireworkType.Gatling -> Vector3(
-                    random.nextFloat(-0.20f, 0.20f),
-                    1f,
-                    random.nextFloat(-0.20f, 0.20f),
-                )
-                HandheldFireworkType.FlameFan -> {
-                    val angle = PI.toFloat() * (index.toFloat() / (config.batchSize - 1).coerceAtLeast(1) - 0.5f)
-                    Vector3(sin(angle) * 1.15f, cos(angle) * 0.92f + 0.35f, random.nextFloat(-0.25f, 0.25f))
-                }
-                HandheldFireworkType.LightPainting -> {
-                    val angle = elapsed * 5.8f + index * 2f * PI.toFloat() / config.batchSize
-                    Vector3(cos(angle) * 0.42f, random.nextFloat(0.18f, 0.62f), sin(angle) * 0.42f)
-                }
-                HandheldFireworkType.StarfallScepter -> Vector3(
-                    random.nextFloat(-0.28f, 0.28f),
-                    random.nextFloat(0.85f, 1.35f),
-                    random.nextFloat(-0.28f, 0.28f),
-                )
-            }
-            val speed = when (type) {
-                HandheldFireworkType.FairyWand -> random.nextFloat(0.45f, 1.05f)
-                HandheldFireworkType.Gatling -> random.nextFloat(2.0f, 3.2f)
-                HandheldFireworkType.FlameFan -> random.nextFloat(1.15f, 2.2f)
-                HandheldFireworkType.LightPainting -> random.nextFloat(0.38f, 0.78f)
-                HandheldFireworkType.StarfallScepter -> random.nextFloat(1.5f, 2.4f)
-            }
-            val start = origin + rotate(rotation, localStart)
-            val velocity = rotate(rotation, direction * speed)
-            spawn(type, start, velocity)
+        if (index >= config.batchSize) {
+            spawn(type, frame.origin, frame.forward * .12f, index, age)
+            return
         }
-
-        if (type == HandheldFireworkType.LightPainting && hasPreviousEmitter) {
-            val bridgeCount = config.bridgeSparksPerEmission
-            for (sample in 0 until bridgeCount) {
-                val amount = (sample + 1f) / (bridgeCount + 1f)
-                val bridge = previousEmitter + (origin - previousEmitter) * amount
-                spawn(type, bridge, rotate(rotation, Vector3(0f, 0.18f, 0f)))
-            }
+        val startOffset = when (type) {
+            HandheldFireworkType.FairyWand ->
+                frame.right * random.nextFloat(-0.010f, 0.010f) + frame.up * random.nextFloat(-0.010f, 0.010f)
+            HandheldFireworkType.Gatling ->
+                frame.right * random.nextFloat(-0.014f, 0.014f) + frame.up * random.nextFloat(-0.014f, 0.014f)
+            HandheldFireworkType.FlameFan ->
+                frame.right * random.nextFloat(-0.016f, 0.016f)
+            HandheldFireworkType.LightPainting ->
+                frame.right * random.nextFloat(-0.008f, 0.008f) + frame.up * random.nextFloat(-0.008f, 0.008f)
+            HandheldFireworkType.StarfallScepter ->
+                frame.right * random.nextFloat(-0.012f, 0.012f) + frame.up * random.nextFloat(-0.012f, 0.012f)
         }
+        val direction = when (type) {
+            HandheldFireworkType.FairyWand ->
+                frame.forward * random.nextFloat(0.35f, 1.05f) +
+                    frame.right * random.nextFloat(-0.72f, 0.72f) +
+                    frame.up * random.nextFloat(-0.55f, 0.78f)
+            HandheldFireworkType.Gatling ->
+                frame.forward +
+                    frame.right * random.nextFloat(-0.15f, 0.15f) +
+                    frame.up * random.nextFloat(-0.15f, 0.15f)
+            HandheldFireworkType.FlameFan -> {
+                val angle = PI.toFloat() * (index.toFloat() / (config.batchSize - 1).coerceAtLeast(1) - 0.5f)
+                frame.forward * (cos(angle) * 0.95f + 0.35f) +
+                    frame.right * (sin(angle) * 1.15f) +
+                    frame.up * random.nextFloat(-0.22f, 0.25f)
+            }
+            HandheldFireworkType.LightPainting -> {
+                val angle = (elapsed - age) * 7.2f + index * 2f * PI.toFloat() / config.batchSize
+                frame.forward * random.nextFloat(0.18f, 0.55f) +
+                    frame.right * (cos(angle) * 0.42f) +
+                    frame.up * (sin(angle) * 0.42f)
+            }
+            HandheldFireworkType.StarfallScepter ->
+                frame.forward * random.nextFloat(0.92f, 1.48f) +
+                    frame.right * random.nextFloat(-0.34f, 0.34f) +
+                    frame.up * random.nextFloat(0.10f, 0.52f)
+        }
+        val speed = when (type) {
+            HandheldFireworkType.FairyWand -> random.nextFloat(0.55f, 1.45f)
+            HandheldFireworkType.Gatling -> random.nextFloat(2.4f, 3.8f)
+            HandheldFireworkType.FlameFan -> random.nextFloat(1.25f, 2.45f)
+            HandheldFireworkType.LightPainting -> random.nextFloat(0.28f, 0.72f)
+            HandheldFireworkType.StarfallScepter -> random.nextFloat(1.65f, 2.65f)
+        }
+        val start = frame.origin + startOffset
+        val velocity = direction * speed
+        spawn(type, start, velocity, index, age)
     }
 
-    private fun spawn(type: HandheldFireworkType, position: Vector3, velocity: Vector3) {
+    private fun spawn(type: HandheldFireworkType, position: Vector3, velocity: Vector3, variantSeed: Int, age: Float) {
         val spark = sparks[nextSpark]
         nextSpark = (nextSpark + 1) % sparks.size
         if (!spark.active) activeSparkCount++
@@ -260,9 +317,6 @@ internal class HandheldFirework(
         spark.x = position.x
         spark.y = position.y
         spark.z = position.z
-        spark.previousX = position.x
-        spark.previousY = position.y
-        spark.previousZ = position.z
         spark.velocityX = velocity.x
         spark.velocityY = velocity.y
         spark.velocityZ = velocity.z
@@ -271,26 +325,49 @@ internal class HandheldFirework(
         spark.gravity = type.effectProfile.gravity
         spark.radius = type.effectProfile.radius * random.nextFloat(0.75f, 1.35f)
         spark.rgb = type.color(random.nextInt(4))
+        spark.seed = variantSeed
+        spark.drag = when (type) {
+            HandheldFireworkType.FairyWand -> 3.4f
+            HandheldFireworkType.Gatling -> 0.55f
+            HandheldFireworkType.FlameFan -> 1.9f
+            HandheldFireworkType.LightPainting -> 4.2f
+            HandheldFireworkType.StarfallScepter -> 1.15f
+        }
         meshNeedsClear = true
+        moveSpark(spark, age)
     }
 
     private fun advanceSparks(delta: Float) {
         for (spark in sparks) {
             if (!spark.active) continue
-            spark.age += delta
-            if (spark.age >= spark.lifetime) {
+            if (spark.age + delta >= spark.lifetime) {
                 spark.active = false
                 activeSparkCount--
                 continue
             }
-            spark.previousX = spark.x
-            spark.previousY = spark.y
-            spark.previousZ = spark.z
-            spark.velocityY -= spark.gravity * delta
-            spark.x += spark.velocityX * delta
-            spark.y += spark.velocityY * delta
-            spark.z += spark.velocityZ * delta
+            moveSpark(spark, delta)
         }
+    }
+
+    private fun moveSpark(spark: Spark, delta: Float) {
+        spark.age += delta
+        val damping = exp(-spark.drag * delta)
+        spark.velocityX *= damping
+        spark.velocityY = spark.velocityY * damping - spark.gravity * delta
+        spark.velocityZ *= damping
+        if (spark.type == HandheldFireworkType.FlameFan) {
+            // Curl-like buoyancy and vortex swirl make phoenix flame tongues lick upward.
+            val swirl = sin(spark.age * 9f + spark.seed * 0.8f) * 1.15f
+            spark.velocityX += swirl * delta
+            spark.velocityY += 0.55f * delta
+        } else if (spark.type == HandheldFireworkType.LightPainting) {
+            val orbit = spark.age * 6f + spark.seed * 1.3f
+            spark.velocityX += cos(orbit) * 0.24f * delta
+            spark.velocityZ += sin(orbit) * 0.24f * delta
+        }
+        spark.x += spark.velocityX * delta
+        spark.y += spark.velocityY * delta
+        spark.z += spark.velocityZ * delta
     }
 
     private fun writeSparks(buffer: ByteBuffer) {
@@ -300,102 +377,61 @@ internal class HandheldFirework(
                 continue
             }
             val progress = (spark.age / spark.lifetime).coerceIn(0f, 1f)
-            val fade = (1f - progress) * (1f - progress)
-            val tailScale = when (spark.type) {
-                HandheldFireworkType.Gatling, HandheldFireworkType.StarfallScepter -> 0.82f
-                HandheldFireworkType.LightPainting -> 0.44f
-                else -> 0.62f
+            val crackle = handheldShimmer(spark.type, progress, spark.age, spark.seed)
+            val fade = ((1f - progress * progress) * crackle).coerceIn(0f, 1f)
+            val tailSeconds = minOf(spark.age, when (spark.type) {
+                HandheldFireworkType.Gatling -> 0.068f
+                HandheldFireworkType.StarfallScepter -> 0.056f
+                HandheldFireworkType.FlameFan -> 0.048f
+                HandheldFireworkType.LightPainting -> 0.032f
+                HandheldFireworkType.FairyWand -> 0.042f
+            })
+            val tailX = spark.x - spark.velocityX * tailSeconds
+            val tailY = spark.y - spark.velocityY * tailSeconds
+            val tailZ = spark.z - spark.velocityZ * tailSeconds
+            val radius = spark.radius * (1f - progress * 0.30f)
+            val coolTarget = when (spark.type) {
+                HandheldFireworkType.FlameFan -> 0x102098
+                HandheldFireworkType.Gatling -> 0x4890FF
+                else -> 0x203890
             }
-            val tailX = spark.x - (spark.x - spark.previousX) * tailScale
-            val tailY = spark.y - (spark.y - spark.previousY) * tailScale
-            val tailZ = spark.z - (spark.z - spark.previousZ) * tailScale
-            val radius = spark.radius * (1f - progress * 0.35f)
-            writeGlowStreak(
-                buffer,
-                index,
-                spark.x,
-                spark.y,
-                spark.z,
-                tailX,
-                tailY,
-                tailZ,
-                radius,
-                spark.rgb,
-                (255f * fade).toInt(),
-            )
-        }
-    }
-
-    private fun createProp(type: HandheldFireworkType) {
-        val colors = type.propColors()
-        val bodyMaterial = material(colors.first)
-        val accentMaterial = material(colors.second)
-        val shaft = box(Vector3(0.018f, 0.15f, 0.018f))
-        addPart("handle", shaft, bodyMaterial, Vector3(0f, -0.075f, 0f))
-        when (type) {
-            HandheldFireworkType.FairyWand -> {
-                addPart("sparkler-tip", sphere(0.018f), accentMaterial, Vector3(0f, 0.015f, 0f))
-                addPart("grip", box(Vector3(0.026f, 0.035f, 0.026f)), bodyMaterial, Vector3(0f, -0.13f, 0f))
+            val color = if (progress < 0.22f) {
+                blendSparkColor(0xFFFFFF, spark.rgb, progress / 0.22f)
+            } else {
+                blendSparkColor(spark.rgb, coolTarget, ((progress - 0.22f) / 0.78f) * 0.72f)
             }
-            HandheldFireworkType.Gatling -> {
-                val tube = box(Vector3(0.014f, 0.12f, 0.014f))
-                for (x in listOf(-0.012f, 0.012f)) {
-                    for (z in listOf(-0.012f, 0.012f)) {
-                        addPart("salvo-tube", tube, accentMaterial, Vector3(x, 0.015f, z))
-                    }
+            val useGlint = spark.type != HandheldFireworkType.FlameFan && spark.seed % 4 == 0
+            if (useGlint) {
+                val glint = when (spark.type) {
+                    HandheldFireworkType.Gatling -> maxOf(1f - sparkEase(spark.age / .10f), sparkEase((progress - .60f) / .20f))
+                    HandheldFireworkType.StarfallScepter -> sparkEase((progress - .22f) / .20f)
+                    else -> .84f + .16f * sin(spark.age * 15f + spark.seed)
                 }
-                addPart("grip", box(Vector3(0.032f, 0.052f, 0.032f)), bodyMaterial, Vector3(0f, -0.13f, 0f))
-            }
-            HandheldFireworkType.FlameFan -> {
-                addPart("fan-core", sphere(0.022f), accentMaterial, Vector3(0f, 0.01f, 0f))
-                for (side in -1..1) {
-                    addPart(
-                        "fan-fin",
-                        box(Vector3(0.008f, 0.07f, 0.008f)),
-                        accentMaterial,
-                        Vector3(side * 0.025f, 0.035f, 0f),
-                    )
-                }
-            }
-            HandheldFireworkType.LightPainting -> {
-                addPart("light-painting-tip", sphere(0.014f), accentMaterial, Vector3(0f, 0.015f, 0f))
-                addPart("light-painting-ring", box(Vector3(0.04f, 0.012f, 0.04f)), accentMaterial, Vector3(0f, -0.09f, 0f))
-            }
-            HandheldFireworkType.StarfallScepter -> {
-                addPart("star-core", sphere(0.026f), accentMaterial, Vector3(0f, 0.022f, 0f))
-                addPart("star-collar", box(Vector3(0.045f, 0.018f, 0.045f)), accentMaterial, Vector3(0f, -0.008f, 0f))
+                writeStarGlint(
+                    buffer, index, spark.x, spark.y, spark.z,
+                    radius * (1f + glint * .45f), color, (255f * fade).toInt(),
+                    spikeScale = 2.9f, angleOffset = spark.age * 3.5f + spark.seed,
+                    strength = glint,
+                    travelX = spark.velocityX * minOf(.013f, spark.age),
+                    travelY = spark.velocityY * minOf(.013f, spark.age),
+                    travelZ = spark.velocityZ * minOf(.013f, spark.age),
+                )
+            } else {
+                val trailFade = (1f - progress * progress) * (.70f + .30f * crackle)
+                writeGlowStreak(
+                    buffer, index, spark.x, spark.y, spark.z,
+                    tailX, tailY, tailZ, radius, color, (255f * trailFade).toInt(),
+                )
             }
         }
     }
 
-    private fun clearProp() {
-        propParts.forEach { if (it.valid) it.destroy() }
-        propParts.clear()
-        propMeshes.forEach { it.close() }
-        propMeshes.clear()
-        propMaterials.forEach { it.close() }
-        propMaterials.clear()
-    }
-
-    private fun addPart(name: String, mesh: MeshResource, material: UnlitMaterial, position: Vector3) {
-        val part = Entity().apply {
-            setName("handheld-$name")
-            components[TransformComponent::class.java]?.position = position
-            components[ModelComponent::class.java] = ModelComponent(mesh, material)
-        }
-        check(handle.addChild(part))
-        propParts.add(part)
-    }
-
-    private fun box(size: Vector3) = MeshResource.createBox(size).also(propMeshes::add)
-
-    private fun sphere(radius: Float) = MeshResource.createSphere(radius).also(propMeshes::add)
-
-    private fun material(color: Color4) = UnlitMaterial.create(BlendingMode.ADD).apply {
-        setBaseColor(color)
-        setDepthWrite(false)
-        setApplyToneMapping(false)
-    }.also(propMaterials::add)
+    private data class ActivePinch(
+        val handLabel: String,
+        val pinch: HandPinch,
+        val handPose: HandPose?,
+        val aim: HandAim?,
+    )
 
     private data class Spark(
         var active: Boolean = false,
@@ -403,15 +439,14 @@ internal class HandheldFirework(
         var x: Float = 0f,
         var y: Float = 0f,
         var z: Float = 0f,
-        var previousX: Float = 0f,
-        var previousY: Float = 0f,
-        var previousZ: Float = 0f,
         var velocityX: Float = 0f,
         var velocityY: Float = 0f,
         var velocityZ: Float = 0f,
         var age: Float = 0f,
         var lifetime: Float = 1f,
         var gravity: Float = 1f,
+        var drag: Float = 1f,
+        var seed: Int = 0,
         var radius: Float = 0.006f,
         var rgb: Int = 0,
     )
@@ -424,25 +459,82 @@ internal class HandheldFirework(
         HandheldFireworkType.StarfallScepter -> StarfallColors[variant]
     }
 
-    private fun HandheldFireworkType.propColors(): Pair<Color4, Color4> = when (this) {
-        HandheldFireworkType.FairyWand -> Color4(0.70f, 0.48f, 0.16f, 1f) to Color4(1f, 0.82f, 0.34f, 1f)
-        HandheldFireworkType.Gatling -> Color4(0.22f, 0.24f, 0.31f, 1f) to Color4(1f, 0.36f, 0.16f, 1f)
-        HandheldFireworkType.FlameFan -> Color4(0.32f, 0.16f, 0.12f, 1f) to Color4(1f, 0.48f, 0.12f, 1f)
-        HandheldFireworkType.LightPainting -> Color4(0.12f, 0.28f, 0.34f, 1f) to Color4(0.18f, 0.86f, 1f, 1f)
-        HandheldFireworkType.StarfallScepter -> Color4(0.22f, 0.24f, 0.42f, 1f) to Color4(0.64f, 0.72f, 1f, 1f)
-    }
-
     private companion object {
         const val Tag = "YanheHandheld"
         const val PinchThreshold = 0.68f
-        val LocalEmitterOffset = Vector3(0f, 0.095f, 0f)
+        const val PinchTipForwardOffset = 0.02f
         val FairyColors = intArrayOf(0x36DFFF, 0x55F4FF, 0x36B9FF, 0x8CEBFF)
         val GatlingColors = intArrayOf(0x3EA6FF, 0x56D8FF, 0x2D7CFF, 0x66B8FF)
-        val FlameColors = intArrayOf(0x20A7FF, 0x43D6FF, 0x178CFF, 0x4A62FF)
+        val FlameColors = intArrayOf(0xFF7A28, 0xFFAA44, 0x38C8FF, 0x6E7BFF)
         val LightColors = intArrayOf(0xFF58FF, 0xFF8BFF, 0xE85AFF, 0xFFD1FF)
         val StarfallColors = intArrayOf(0xFFDA6A, 0x75E9FF, 0xFF9A60, 0xA4F6FF)
     }
 }
+
+internal fun handheldShimmer(type: HandheldFireworkType, progress: Float, age: Float, seed: Int): Float =
+    when (type) {
+        HandheldFireworkType.FairyWand ->
+            1f + sparkEase((progress - .30f) / .13f) * (-.18f + .42f * sin(age * (39f + seed % 8) + seed * 2.1f))
+        HandheldFireworkType.StarfallScepter ->
+            1f + sparkEase((progress - .40f) / .14f) * (-.26f + .43f * sin(age * 28f + seed * 1.7f))
+        else -> 1f
+    }
+
+internal data class EmissionFrame(
+    val origin: Vector3,
+    val forward: Vector3,
+    val right: Vector3,
+    val up: Vector3,
+)
+
+internal fun interpolateEmission(previous: EmissionFrame?, current: EmissionFrame, fraction: Float): EmissionFrame {
+    // Never draw a bridge across tracking loss, a hand change or a pose discontinuity.
+    if (previous == null || vectorLength(current.origin - previous.origin) > .20f ||
+        vectorLength(current.forward - previous.forward) > 1.4f ||
+        vectorLength(current.up - previous.up) > 1.4f) return current
+    val origin = previous.origin + (current.origin - previous.origin) * fraction
+    val forward = normalizeVector(previous.forward + (current.forward - previous.forward) * fraction)
+    val right = normalizeVector(crossVector(forward, previous.up + (current.up - previous.up) * fraction))
+    return EmissionFrame(origin, forward, right, normalizeVector(crossVector(right, forward)))
+}
+
+internal fun computeEmissionFrame(
+    pinchPos: Vector3,
+    wristPos: Vector3?,
+    palmPos: Vector3?,
+    fallbackForward: Vector3,
+    forwardOffset: Float = 0.02f,
+): EmissionFrame {
+    val rawForward = when {
+        wristPos != null && vectorLength(pinchPos - wristPos) > 0.02f -> pinchPos - wristPos
+        palmPos != null && vectorLength(pinchPos - palmPos) > 0.02f -> pinchPos - palmPos
+        vectorLength(fallbackForward) > 0.001f -> fallbackForward
+        else -> Vector3(0f, 0f, -1f)
+    }
+    val forward = normalizeVector(rawForward)
+    val referenceUp = if (abs(forward.y) > 0.94f) Vector3(0f, 0f, -1f) else Vector3(0f, 1f, 0f)
+    val right = normalizeVector(crossVector(forward, referenceUp))
+    val up = normalizeVector(crossVector(right, forward))
+    return EmissionFrame(
+        origin = pinchPos + forward * forwardOffset,
+        forward = forward,
+        right = right,
+        up = up,
+    )
+}
+
+private fun vectorLength(v: Vector3): Float = sqrt(v.x * v.x + v.y * v.y + v.z * v.z)
+
+private fun normalizeVector(v: Vector3): Vector3 {
+    val len = vectorLength(v)
+    return if (len > 1e-6f) Vector3(v.x / len, v.y / len, v.z / len) else Vector3(0f, 0f, -1f)
+}
+
+private fun crossVector(a: Vector3, b: Vector3): Vector3 = Vector3(
+    a.y * b.z - a.z * b.y,
+    a.z * b.x - a.x * b.z,
+    a.x * b.y - a.y * b.x,
+)
 
 @Composable
 internal fun HandheldFireworkEffect(enabled: Boolean) {

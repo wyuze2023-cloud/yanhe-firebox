@@ -1,0 +1,10 @@
+{
+  "version": 3,
+  "durationSeconds": 19,
+  "shots": [
+    { "id": 1, "seconds": 1, "shape": "Saturn", "palette": "Gold", "position": "Left", "seed": 7309 },
+    { "id": 2, "seconds": 6, "shape": "DoublePeony", "palette": "Blue", "position": "Right", "seed": 8123 },
+    { "id": 3, "seconds": 11, "shape": "Crossette", "palette": "Gold", "position": "Left", "seed": 9437 },
+    { "id": 4, "seconds": 16, "shape": "Crackling", "palette": "Blue", "position": "Center", "seed": 10501 }
+  ]
+}

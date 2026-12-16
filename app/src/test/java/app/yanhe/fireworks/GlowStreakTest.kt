@@ -48,14 +48,15 @@ class GlowStreakTest {
     }
 
     @Test
-    fun glowAlphaClampsWithoutWrappingOrChangingRgb() {
+    fun glowAlphaClampsAndEdgesAreDimmed() {
         for ((alpha, expected) in listOf(-1 to 0, 0 to 0, 255 to 255, 300 to 255)) {
             val buffer = ByteBuffer.allocate(slotBytes * 2).order(ByteOrder.LITTLE_ENDIAN)
             writeGlowPoint(buffer, 0, 0f, 0f, 0f, 0.01f, 0x123456, alpha)
             writeGlowStreak(buffer, 1, 0f, 0f, 0f, 1f, 1f, 1f, 0.01f, 0x123456, alpha)
             repeat(36) { vertex ->
                 val color = buffer.getInt(vertex * 16 + 12)
-                assertEquals(0x123456, color and 0xFFFFFF)
+                val expectedRgb = if (vertex % 9 == 0) 0x123456 else (0x123456 and 0xF8F8F8) ushr 3
+                assertEquals(expectedRgb, color and 0xFFFFFF)
                 assertEquals(if (vertex % 9 == 0) expected else 0, color ushr 24)
             }
         }

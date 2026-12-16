@@ -1,0 +1,12 @@
+{
+  "version": 3,
+  "durationSeconds": 29,
+  "shots": [
+    { "id": 1, "seconds": 1, "shape": "Sphere", "palette": "Gold", "position": "Left", "seed": 1823 },
+    { "id": 2, "seconds": 6, "shape": "Ring", "palette": "Blue", "position": "Right", "seed": 2909 },
+    { "id": 3, "seconds": 11, "shape": "Heart", "palette": "Gold", "position": "Center", "seed": 3917 },
+    { "id": 4, "seconds": 16, "shape": "Chrysanthemum", "palette": "Blue", "position": "Left", "seed": 4513 },
+    { "id": 5, "seconds": 21, "shape": "Palm", "palette": "Blue", "position": "Right", "seed": 5741 },
+    { "id": 6, "seconds": 26, "shape": "Willow", "palette": "Gold", "position": "Center", "seed": 6701 }
+  ]
+}

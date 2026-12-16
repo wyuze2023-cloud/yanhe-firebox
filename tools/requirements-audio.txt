@@ -1,0 +1,3 @@
+# Versions used to generate revision 2 audio. Existing host packages were reused.
+numpy==2.3.5
+scipy==1.18.0

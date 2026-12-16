@@ -74,3 +74,9 @@ google-services.json
 # Agent scratch working files
 /.scratch/
 .vibelab/
+
+# Local headset captures and separately deployed weights
+/录屏/*.mp4
+*.gguf
+/performance-check/
+yanhe-r3.zip*

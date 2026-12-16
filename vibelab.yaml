@@ -1,41 +1,32 @@
 app:
   id: "7717118525671849999"
   name: 焰盒
-  slogan: 把一场烟花秀装进桌上的盒子，推开就是你的夜空
+  slogan: 一盒烟火，满室星河
   description: |-
-    【PICO Space Program 参赛作品】《焰盒》把一场烟花秀装进一个可以摆在桌上的盒子。
+    《焰盒》是一场从桌面走向夜空的空间烟花秀。
 
-    在平面窗里编排 1–6 发节目：选弹型（球形／圆环／心形）、配色与位置，排好时间线，随时导出节目单。切到体积窗，桌面上 0.9 立方米的微缩场地按同一条时间线预演。点「放映」进入 Mixed Stage，把场地展开从 0 推到 100，微缩场地连续长成真实尺度，烟花在你自己的房间里炸开。
+    从五场精选节目中挑一场，在透明亚克力盒里预演。侧身看看烟花的纵深，再进入沉浸放映，转动头显旋钮，让房间与夜空交融。
 
-    场地展开是连续过渡，不是场景切换：收起时是桌上的微缩场地，展开后是站在场地里的真实视角，中间每一档都能停。
+    试试左右追逐、对称齐射和五种指尖烟花。节目支持微调、另存和切换，最多 60 发、180 秒。支持原生 ARM64 推理的预览版另可选装本地 AI 编排模型。
 
-    全片无第三方美术与音频素材，音效由工程内脚本合成。
+    夜空全景来自 Greg Zaal 在 Poly Haven 发布的 CC0 素材。主烟火音效和宣传主视觉由项目程序生成。
   tags: [ vibelab_server_vibe_app_tag_media_entertainment ]
   category: application
-  icon: release-assets/icon.png
-  landscape: release-assets/landscape.png
+  icon: release-assets/competition/icon.png
+  landscape: release-assets/competition/landscape.jpg
   detail_images:
-    - release-assets/detail-01-dual-window.png
-    - release-assets/detail-02-program-editor.png
-    - release-assets/detail-06-ai-offline-preset.png
-    - release-assets/detail-03-stage-0.png
-    - release-assets/detail-04-stage-100.png
-    - release-assets/detail-05-spatial-audio.png
-  videos:
-    - file: release-assets/video-01-workflow.mp4
-      cover: release-assets/video-01-workflow-cover.png
-    - file: release-assets/video-02-heart-depth.mp4
-      cover: release-assets/video-02-heart-depth-cover.png
+    - release-assets/competition/detail-01.jpg
+    - release-assets/competition/detail-02.jpg
+    - release-assets/competition/detail-03.jpg
+    - release-assets/competition/detail-04.jpg
+    - release-assets/competition/detail-05.jpg
 version:
-  name: "1.0"
-  notes: 首个参赛版本：平面窗节目编排（1–6 发）、体积窗预演、Mixed Stage 场地展开与放映、返回编辑、节目单导出、原创合成空间音效。
+  name: "1.1"
+  notes: 新增精选节目、节目库、空间指引、亚克力预演盒、夜空动态照明、指尖烟花及可选的本机编排。
   contact_email: ""
   review_notes: |-
-    需 PICO OS 6 设备或 PICO Emulator 6.2 运行，依赖 Spatial SDK 6.2.8 的体积窗与 Mixed Stage 能力。
-
-    本版本全部功能在 PICO Emulator 6.2.1 上完成验证；真机性能、发热与光学数据尚未采集。
-
-    手持烟花依赖手部捏合触发，模拟器无手部追踪数据，该功能未做实机验证；不影响主流程（编排、预演、放映、返回、导出）。
+    目标设备为 PICO Space Pro，使用 Spatial SDK 6.2.8。精选节目无需模型或联网。
+    x86 模拟器不支持原生 ARM64 模型推理。完整手势、旋钮和本地推理体验需在兼容头显上验证。
 build:
   repo_url: https://github.com/wyuze2023-cloud/yanhe-firebox
   repo_visibility: public

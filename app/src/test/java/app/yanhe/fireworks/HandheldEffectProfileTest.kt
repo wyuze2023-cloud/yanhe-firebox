@@ -14,8 +14,8 @@ class HandheldEffectProfileTest {
 
         assertEquals(5, profiles.toSet().size)
         assertTrue(profiles.all { it.estimatedPeakSparks() <= HandheldSparkCapacity })
-        assertEquals(236, HandheldFireworkType.LightPainting.effectProfile.estimatedPeakSparks())
-        assertEquals(3, HandheldFireworkType.LightPainting.effectProfile.bridgeSparksPerEmission)
+        assertTrue(profiles.all { it.batchSize * it.lifetimeSeconds / it.intervalSeconds >= 250f })
+        assertEquals(5, HandheldFireworkType.LightPainting.effectProfile.bridgeSparksPerEmission)
         val otherProfiles = HandheldFireworkType.entries
             .filter { it != HandheldFireworkType.LightPainting }
             .map { it.effectProfile }
@@ -25,9 +25,10 @@ class HandheldEffectProfileTest {
     @Test
     fun handheldTypesMapToExpectedSpatialSoundClips() {
         assertEquals(HandheldSoundClip.Sparkle, HandheldSoundClip.forType(HandheldFireworkType.FairyWand))
-        assertEquals(HandheldSoundClip.Sparkle, HandheldSoundClip.forType(HandheldFireworkType.LightPainting))
-        assertEquals(HandheldSoundClip.Sparkle, HandheldSoundClip.forType(HandheldFireworkType.StarfallScepter))
+        assertEquals(HandheldSoundClip.Painting, HandheldSoundClip.forType(HandheldFireworkType.LightPainting))
+        assertEquals(HandheldSoundClip.Starfall, HandheldSoundClip.forType(HandheldFireworkType.StarfallScepter))
         assertEquals(HandheldSoundClip.Salvo, HandheldSoundClip.forType(HandheldFireworkType.Gatling))
-        assertEquals(HandheldSoundClip.Salvo, HandheldSoundClip.forType(HandheldFireworkType.FlameFan))
+        assertEquals(HandheldSoundClip.Flame, HandheldSoundClip.forType(HandheldFireworkType.FlameFan))
+        assertEquals(5, HandheldFireworkType.entries.map(HandheldSoundClip::forType).toSet().size)
     }
 }

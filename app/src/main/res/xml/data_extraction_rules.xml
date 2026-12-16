@@ -6,8 +6,18 @@
 <data-extraction-rules>
     <cloud-backup>
         <exclude domain="sharedpref" path="ai_firework_settings.xml" />
+        <exclude domain="external" path="yanhe-r3.gguf" />
+        <exclude domain="external" path="yanhe-r3.gguf.tmp" />
+        <exclude domain="external" path="yanhe-r3.zip" />
+        <exclude domain="external" path="yanhe-r3.zip.part" />
+        <exclude domain="external" path="model.gguf" />
     </cloud-backup>
     <device-transfer>
         <exclude domain="sharedpref" path="ai_firework_settings.xml" />
+        <exclude domain="external" path="yanhe-r3.gguf" />
+        <exclude domain="external" path="yanhe-r3.gguf.tmp" />
+        <exclude domain="external" path="yanhe-r3.zip" />
+        <exclude domain="external" path="yanhe-r3.zip.part" />
+        <exclude domain="external" path="model.gguf" />
     </device-transfer>
 </data-extraction-rules>

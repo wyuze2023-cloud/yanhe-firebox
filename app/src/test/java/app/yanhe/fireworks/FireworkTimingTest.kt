@@ -10,8 +10,8 @@ class FireworkTimingTest {
     @Test
     fun launchRisesFromTheBaseToTheHigherBurstPoint() {
         assertEquals(-0.15f, FireworkTiming.launchHeight(-0.15f, 0f), 0f)
-        assertEquals(0.4f, FireworkTiming.launchHeight(-0.15f, 1f), 0.000001f)
-        assertEquals(0.4f, FireworkTiming.launchHeight(-0.15f, 2f), 0.000001f)
+        assertEquals(0.475f, FireworkTiming.launchHeight(-0.15f, 1f), 0.000001f)
+        assertEquals(0.475f, FireworkTiming.launchHeight(-0.15f, 2f), 0.000001f)
     }
 
     @Test
@@ -32,7 +32,7 @@ class FireworkTimingTest {
             assertEquals(0f, FireworkTiming.heartOpacity(burstAgeAtHide, lifetime), 0.000001f)
             assertEquals(0f, FireworkTiming.heartOpacity(burstAgeAtHide + 0.1f, lifetime), 0f)
         }
-        assertTrue(FireworkTiming.ShotSeconds < 3f)
+        assertTrue(FireworkTiming.ShotSeconds in 3.5f..3.55f)
     }
 
     @Test
