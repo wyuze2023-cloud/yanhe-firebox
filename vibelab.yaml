@@ -23,7 +23,7 @@ app:
 version:
   name: "1.1"
   notes: 新增精选节目、节目库、空间指引、亚克力预演盒、夜空动态照明、指尖烟花及可选的本机编排。
-  contact_email: ""
+  contact_email: 2182686448@qq.com
   review_notes: |-
     目标设备为 PICO Space Pro，使用 Spatial SDK 6.2.8。精选节目无需模型或联网。
     x86 模拟器不支持原生 ARM64 模型推理。完整手势、旋钮和本地推理体验需在兼容头显上验证。
