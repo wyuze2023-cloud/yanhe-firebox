@@ -4,16 +4,18 @@ import android.content.ContentValues
 import android.content.Context
 import android.os.Environment
 import android.provider.MediaStore
+import app.yanhe.fireworks.R
 import app.yanhe.fireworks.content.FireworkProgram
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
 internal fun exportProgram(context: Context, program: FireworkProgram): String {
+    val name = context.getString(R.string.app_name)
     val timestamp = SimpleDateFormat("yyyyMMdd-HHmmss-SSS", Locale.ROOT).format(Date())
-    val filename = "焰盒节目单-$timestamp.txt"
+    val filename = "${name}节目单-$timestamp.txt"
     val text = buildString {
-        appendLine("焰盒节目单")
+        appendLine("${name}节目单")
         appendLine("总时长：${program.durationSeconds} 秒")
         appendLine("发数：${program.shots.size}")
         appendLine()
@@ -33,7 +35,7 @@ internal fun exportProgram(context: Context, program: FireworkProgram): String {
     val values = ContentValues().apply {
         put(MediaStore.Downloads.DISPLAY_NAME, filename)
         put(MediaStore.Downloads.MIME_TYPE, "text/plain")
-        put(MediaStore.Downloads.RELATIVE_PATH, "${Environment.DIRECTORY_DOWNLOADS}/焰盒")
+        put(MediaStore.Downloads.RELATIVE_PATH, "${Environment.DIRECTORY_DOWNLOADS}/$name")
         put(MediaStore.Downloads.IS_PENDING, 1)
     }
     val resolver = context.contentResolver

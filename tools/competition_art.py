@@ -229,14 +229,14 @@ def poster(square):
     if not square:
         img.save(DEST/'landscape-clean.jpg',quality=96,subsampling=0,icc_profile=RGB)
     if square:
-        text(img,'焰盒','STSONG.TTF',220,cx,205,(255,239,209),42,'center')
-        text(img,'Y A N H E','bahnschrift.ttf',38,cx,365,(248,194,120),14,'center')
-        text(img,'一盒烟火，满室星河','Dengl.ttf',48,cx,1932,(241,229,204),10,'center')
+        text(img,'烟火造梦师','STSONG.TTF',198,cx,195,(255,239,209),24,'center')
+        text(img,'FIREWORK DREAMER','bahnschrift.ttf',34,cx,366,(248,194,120),11,'center')
+        text(img,'把你的梦，放上夜空','Dengl.ttf',48,cx,1932,(241,229,204),10,'center')
         img.resize((1024,1024),Image.Resampling.LANCZOS).save(DEST/'poster-1024.jpg',quality=96,subsampling=0,icc_profile=RGB)
     else:
-        text(img,'Y A N H E','bahnschrift.ttf',42,202,448,(255,196,119),12)
-        text(img,'焰盒','STSONG.TTF',295,182,666,(255,239,209),36)
-        text(img,'一盒烟火，满室星河','Dengl.ttf',48,199,900,(227,235,255),8)
+        text(img,'FIREWORK DREAMER','bahnschrift.ttf',34,197,484,(255,196,119),9)
+        text(img,'烟火造梦师','STSONG.TTF',156,178,657,(255,239,209),12)
+        text(img,'把你的梦，放上夜空','Dengl.ttf',44,197,837,(227,235,255),8)
         img.save(DEST/'landscape.jpg',quality=96,subsampling=0,icc_profile=RGB)
 
 
@@ -321,7 +321,29 @@ if __name__ == '__main__':
     poster(True)
     icon()
 
-# Optional real emulator captures. Only typography and framing are added to the stills.
+# The archived captures predate the rename. Replace only the label on the
+# original flat surface, leaving the source PNG and all scene pixels intact.
+def update_caption(screen, file):
+    x,y,w,h,size = {
+        'guide-home': (553,346,32,19,12),
+        'rc3-box': (1083,782,43,17,10),
+        'single-verify': (1067,715,43,16,10),
+        'rc3-stage': (676,896,63,20,14),
+        'rc2-finale': (681,820,62,20,14),
+    }[file]
+    home = file == 'guide-home'
+    patch = screen.crop((x,y-1,x+w,y)).resize((w,h))
+    screen.paste(patch,(x,y))
+    label = '烟火造梦师' if home else '返回首页'
+    font = ImageFont.truetype(str(FONT / 'msyhbd.ttc'), size*4)
+    mask = Image.new('L',(size*len(label)*4+8,h*4))
+    ImageDraw.Draw(mask).text((mask.width/2,mask.height/2),label,font=font,anchor='mm',fill=255)
+    mask = mask.resize((mask.width//4,h),Image.Resampling.LANCZOS)
+    left = x+3 if home else x+(w-mask.width)//2
+    screen.paste((38,36,35) if home else (250,248,245),(left,y,left+mask.width,y+h),mask)
+
+
+
 def details():
     inputs = ROOT / '.pico/final'
     shots = [
@@ -338,6 +360,7 @@ def details():
         screen=Image.open(src).convert('RGB')
         if screen.size != (1920,1080):
             raise ValueError(src)
+        update_caption(screen, file)
         y,x=np.ogrid[:1440,:2560]
         bg=gradient((.7*y/1440+.3*x/2560),[(0,(5,9,21)),(.6,(15,29,58)),(1,(4,9,20))])
         glow(bg,2040,180,490,680,(10,27,52))
@@ -347,7 +370,7 @@ def details():
         ImageDraw.Draw(mask).rounded_rectangle((0,0,1919,1079),radius=38,fill=255)
         page.paste(screen,(320,180),mask)
         text(page,title,'STSONG.TTF',76,321,92,(255,236,199),8)
-        text(page,'YANHE   /   0'+str(n),'bahnschrift.ttf',34,1910,96,(238,195,134),6)
+        text(page,'烟火造梦师  /  0'+str(n),'STSONG.TTF',38,2078,96,(238,195,134),4,'center')
         text(page,caption,'Dengl.ttf',42,320,1340,(230,237,252),3)
         text(page,'模拟器画面','Dengl.ttf',31,2045,1342,(169,190,219),5)
         page.save(DEST/('detail-0'+str(n)+'.jpg'),quality=96,subsampling=0,icc_profile=RGB)

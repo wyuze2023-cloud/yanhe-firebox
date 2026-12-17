@@ -307,7 +307,7 @@ internal fun FireworkStage(
             scene.update(expansion, burstRequest, selectedHandheld, playback.soundEnabled, showcase, singleShot, skyReveal)
             attachments.entity(ControlsId)?.takeIf { it !== scene.controls }?.let { panel ->
                 panel.components[AccessibilityComponent::class.java] =
-                    AccessibilityComponent(label = "放映控制", value = "节目切换、指尖烟花、场地与返回焰盒").apply {
+                    AccessibilityComponent(label = "放映控制", value = "节目切换、指尖烟花、场地与返回首页").apply {
                         isAccessibilityElement = true
                     }
                 content.setAccessibilityActions(panel, "scene.stage_controls") {}

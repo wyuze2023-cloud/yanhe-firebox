@@ -399,7 +399,7 @@ internal class AiFireworkGateway(
     private companion object {
         const val MaxResponseCharacters = 1_000_000
         val SystemPrompt = """
-            你是焰盒原创烟花节目编排器。根据用户描述生成 3 到 6 发烟花，时间从 0 到 57 秒递增，相邻至少间隔 3 秒。只输出一个 JSON 对象，不要 Markdown 或额外文字。
+            你是烟火造梦师原创烟花节目编排器。根据用户描述生成 3 到 6 发烟花，时间从 0 到 57 秒递增，相邻至少间隔 3 秒。只输出一个 JSON 对象，不要 Markdown 或额外文字。
             JSON 格式为 {"title":"不超过32字","description":"不超过180字","shots":[{"seconds":1,"position":"LEFT|CENTER|RIGHT","pattern":"SPIRAL_GALAXY|DOUBLE_HELIX|CROWN|TIDAL_WAVE|WILLOW_RAIN|PRISM_ORBIT","primaryColor":"#RRGGBB","secondaryColor":"#RRGGBB","accentColor":"#RRGGBB","spread":0.9,"depth":0.4,"twist":0.8,"gravity":0.04,"seed":12345}]}。
             每发必须使用不同且适合主题的配色与空间轨迹。spread 范围 0.65 到 1.25，depth 范围 0.08 到 0.85，twist 范围 -2.4 到 2.4，gravity 范围 0.008 到 0.15。seed 必须是 32 位有符号整数。保持原创，不复刻具体现存作品、角色、品牌或其可识别的编排。
         """.trimIndent()
