@@ -40,7 +40,7 @@ pico-cli interact route --device <serial> --project <app-project> \
 For development, authoring, audit, unknown targets or arguments, ambiguity, or runtime failure, read `./PICO-SPATIAL-AGENTIC-TOOLS.AGENTS.md` for the full PICO Spatial plugin guidance.
 <!-- pico-cli:plugin-context:pico-spatial-agentic-tools:end -->
 
-## 《焰盒》Spatial S13
+## 《烟火造梦师》Spatial S13
 
 - 已完成平面预览、体积窗烟花与最小 Stage 放映闭环。用 Gradle Wrapper 构建，项目 SDK 固定在 6.2.8，applicationId 为 `app.yanhe.fireworks`。
 - `app/src/main/java/app/yanhe/fireworks/Main.kt` 定义平面窗、体积窗和 Mixed Stage。`content/HomePage.kt` 是编辑入口，`content/FireworkStage.kt` 实现场地展开、发射和返回，`platform/LaunchActivity.kt` 是入口。
@@ -49,7 +49,7 @@ For development, authoring, audit, unknown targets or arguments, ambiguity, or r
 - S7 已接通共用三发节目模型、12 秒时钟、基本编排、体积窗与 Stage 播放。支持暂停、继续与重播，默认 1/4/8 秒，实测修改为 1/5/8 秒后两容器参数一致。S7 证据见 `.pico/evidence/S7-program-verification.json`。
 - `content/FireworkProgram.kt` 管理节目、时间间隔与快照时钟，`content/ProgramPlayback.kt` 管理共用播放状态、ECS 更新与网格资源。每发 800 个网格槽位，最小间隔 3 秒。
 - S8 以 `data/ProgramStore.kt` 保存版本化三发节目，Android AtomicFile 原子写入，单协程按最新快照顺序保存。首次启动生成默认节目，重启恢复。读取失败保留原文件并提供重读或保存当前节目，编辑也会触发保存。保存失败提供重试，证据见 `.pico/evidence/S8-storage-verification.json`。
-- S9 支持 1–6 发，最小间隔 3 秒，总时长 12–60 秒。新增发射在末发 3 秒后，继承末发造型、配色和位置并生成种子。存档版本 2 可读取版本 1，节目单以 UTF-8 文本导出到 Downloads/焰盒。模拟器验收见 `.pico/evidence/S9-program-verification.json`。
+- S9 支持 1–6 发，最小间隔 3 秒，总时长 12–60 秒。新增发射在末发 3 秒后，继承末发造型、配色和位置并生成种子。存档版本 2 可读取版本 1，节目单以 UTF-8 文本导出到 Downloads/烟火造梦师。模拟器验收见 `.pico/evidence/S9-program-verification.json`。
 - S12 已完成亮背景下的圆环、心形和 Stage 彩色亮迹检查。待复核模拟器系统退出、默认观看尺寸、展开场地两侧取景，以及独立 30° 斜侧造型与双眼一致性。
 - 用户确认赛事目标为尚未发布的 PICO Space，当前无实机。S7/S8 在 OS 6.2.1 模拟器验收，设备可用后复核兼容性、输入、性能及系统退出。此前 Neo 3 为 Android API 29，低于工程 minSdk 35。
 - 在项目根目录运行 `./gradlew.bat assembleDebug`。启动现成的 S1 AVD 用 `./.pico/pico-emulator.ps1 start --avd Pico_Emulator_6_2`，然后通过 `pico-cli app install` 和 `pico-cli app launch` 指定模拟器设备。

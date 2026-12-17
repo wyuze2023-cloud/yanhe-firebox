@@ -171,7 +171,7 @@ def build(directory, baseline):
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>焰盒 · 第 8 版主烟火试听</title>
+<title>烟火造梦师 · 第 8 版主烟火试听</title>
 <style>
 :root{color-scheme:dark;--gold:#ffb67a;--ink:#f5f6fa;--muted:#b2bfd3;--line:#2b394f}
 *{box-sizing:border-box}
@@ -222,7 +222,7 @@ footer{padding-top:18px;border-top:1px solid var(--line)}
 </head>
 <body><main>
 <header><div>
-<div class="eyebrow">焰盒　/　第 8 版</div>
+<div class="eyebrow">烟火造梦师　/　第 8 版</div>
 <h1>主烟火试听</h1>
 <p>八种音色，每种有三档音高。相邻两档相差 50 音分，即半个半音。</p>
 <p>播放器默认音量为 70%，请先调低设备音量。一次只播放一条。</p>

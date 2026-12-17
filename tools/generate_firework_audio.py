@@ -741,9 +741,9 @@ def auditions(directory, assets, baseline, baseline_revision=1):
         files = sorted(files, key=lambda item: (0 if item[1] in labels else 1))
         files = [(labels.get(filename, label), filename) for label, filename in files]
     cards = "\n".join(f'<section><h2>{html.escape(label)}</h2><audio controls preload="none" src="{filename}"></audio></section>' for label, filename in files)
-    page = '<!doctype html><html lang="zh-CN"><meta charset="utf-8"><title>Yanhe audio audition</title><style>body{background:#10141f;color:#edf3ff;font:17px system-ui;max-width:900px;margin:40px auto;padding:24px}section{background:#1c2638;padding:16px;margin:16px 0;border-radius:12px}h2{font-size:18px}audio{width:100%}p{line-height:1.8}</style><h1>焰盒 · 原创音效试听</h1><p>先调低音量。A/B 使用整段 RMS 匹配和共同峰值余量，仍需人工核对感知响度。桌面试听用于音色与节奏选择，空间定位和头显听感留待 12 月 18 日。</p><p>五种手持的顺序为仙女棒、加特林、火焰折扇、光绘、星瀑。程序试听依次为主爆、双层牡丹、十字分裂、噼啪。此页播放干声，没有模拟头显混响与距离衰减。</p>' + cards + '</html>'
+    page = '<!doctype html><html lang="zh-CN"><meta charset="utf-8"><title>Yanhuo audio audition</title><style>body{background:#10141f;color:#edf3ff;font:17px system-ui;max-width:900px;margin:40px auto;padding:24px}section{background:#1c2638;padding:16px;margin:16px 0;border-radius:12px}h2{font-size:18px}audio{width:100%}p{line-height:1.8}</style><h1>烟火造梦师 · 原创音效试听</h1><p>先调低音量。A/B 使用整段 RMS 匹配和共同峰值余量，仍需人工核对感知响度。桌面试听用于音色与节奏选择，空间定位和头显听感留待 12 月 18 日。</p><p>五种手持的顺序为仙女棒、加特林、火焰折扇、光绘、星瀑。程序试听依次为主爆、双层牡丹、十字分裂、噼啪。此页播放干声，没有模拟头显混响与距离衰减。</p>' + cards + '</html>'
     if baseline_revision == 2:
-        page = page.replace("焰盒 · 原创音效试听", "焰盒 · 低频冲击修订第 3 版")
+        page = page.replace("烟火造梦师 · 原创音效试听", "烟火造梦师 · 低频冲击修订第 3 版")
         page = page.replace("<p>先调低音量。", "<p>最上方两组 A/B 对比上一版与本次低频增强版。加特林两侧均按 110 毫秒间隔触发。每组使用整段 RMS 匹配，并共用峰值余量。四种持续手持音色保持原样。</p><p>先调低音量。")
     # Avoid unintended summing when switching between A and B on the audition page.
     page = page.replace('</html>', '<script>document.querySelectorAll("audio").forEach(a=>a.addEventListener("play",()=>document.querySelectorAll("audio").forEach(b=>{if(b!==a)b.pause()})))</script></html>')

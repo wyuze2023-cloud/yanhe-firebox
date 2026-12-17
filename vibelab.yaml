@@ -32,6 +32,6 @@ build:
   repo_visibility: public
   tech_stack: android_spatial
   ai_tool: Codex
-  ai_model: gpt-6.2-sol
+  ai_model: gpt-6.3-astra
   features: [ hand_tracking, mixed_reality, controller_support ]
   teammates: []

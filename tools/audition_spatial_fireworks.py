@@ -188,7 +188,7 @@ def listening_page(pairs, variants):
     return """<!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>焰盒 · 第 12 版升空试听</title>
+<title>烟火造梦师 · 第 12 版升空试听</title>
 <style>
 :root{color-scheme:dark;font:16px/1.65 system-ui,"Microsoft YaHei",sans-serif;color:#eef5ff}
 body{margin:0;background:#0a131f}main{width:min(960px,91%);margin:2rem auto}
@@ -203,7 +203,7 @@ button{margin-left:0;background:#acf2df;color:#092330;font-weight:650}output{col
 footer{border-top:1px solid #30435b;padding-top:16px;margin-top:1.8rem;font-size:14px}
 @media(max-width:710px){.art{display:none}article{flex-basis:100%}.pick{gap:8px}}
 </style></head><body><main>
-<header><div><strong>焰盒　/　第 12 版</strong><h1>六种升空声</h1>
+<header><div><strong>烟火造梦师　/　第 12 版</strong><h1>六种升空声</h1>
 <p>戴上耳机，从较低音量开始。播放器默认音量为 70%。</p></div>""" + artwork() + """</header>
 <h2>同一发主爆，换六种升空声</h2>
 <p>正中原调，场地完全展开。两条按相同顺序播放。</p>

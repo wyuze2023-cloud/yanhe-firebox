@@ -1,4 +1,4 @@
-# 焰盒整场节目 QLoRA 试验
+# 烟火造梦师整场节目 QLoRA 试验
 
 在项目根目录运行。训练和测评只用本机，模型及生成文件放在 Git 忽略的 .pico/qwen2b 下。Python 3.12，PyTorch 2.9.1+cu128，Transformers 5.22.1，PEFT 0.22.0，Accelerate 1.16.0，bitsandbytes 0.51.0。官方 Qwen/Qwen3.5-2B 的配置、分词器和原始 safetensors 放在 base，脚本核对原始权重 SHA-256。请保留原始模型 LICENSE。
 
