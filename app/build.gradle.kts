@@ -34,7 +34,7 @@ android {
 
     buildTypes {
         debug {
-            versionNameSuffix = "-rc5"
+            versionNameSuffix = "-rc6"
             if (providers.gradleProperty("sideBySideDebug").orNull != "false") {
                 applicationIdSuffix = ".debug"
             }
@@ -51,7 +51,7 @@ android {
             matchingFallbacks += "release"
             // Sideloadable competition build. Shares test data, never the store identity.
             applicationIdSuffix = ".debug"
-            versionNameSuffix = "-rc5"
+            versionNameSuffix = "-rc6"
             signingConfig = signingConfigs.getByName("debug")
             isDebuggable = false
         }

@@ -83,8 +83,9 @@ import com.pico.spatial.ui.foundation.content.SpatialView
 import com.pico.spatial.ui.foundation.content.setAccessibilityActions
 import com.pico.spatial.ui.foundation.material.backgroundMaterial
 import com.pico.spatial.ui.platform.containers.LocalSpatialNavigator
-import com.pico.spatial.tracking.DataProvider
-import com.pico.spatial.tracking.hand.HandTrackingProvider
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.LifecycleOwner
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import kotlinx.coroutines.Dispatchers
@@ -138,12 +139,13 @@ internal fun FireworkStage(
     val scene = remember { StageScene() }
     var sceneReady by remember { mutableStateOf(false) }
     var sky by remember { mutableStateOf(NightSky.Rogland) }
+    var room by remember { mutableStateOf(false) }
     var appliedSky by remember { mutableStateOf<NightSky?>(null) }
     var loadingSky by remember { mutableStateOf(showcase) }
     var skyFailed by remember { mutableStateOf(false) }
     var skyRequest by remember { mutableIntStateOf(0) }
     val playback = remember { ProgramPlayback() }
-    val handTrackingProvider = remember { HandTrackingProvider() }
+    val tracking = remember { HandTrackingSession() }
     var skyReveal by remember { mutableFloatStateOf(0f) }
     var expansion by remember { mutableFloatStateOf(0f) }
     var burstRequest by remember { mutableIntStateOf(0) }
@@ -156,14 +158,10 @@ internal fun FireworkStage(
                 PackageManager.PERMISSION_GRANTED,
         )
     }
-    var trackingSupport by remember { mutableStateOf(handTrackingProvider.supportState) }
-    var hasHandTrackingPermission by remember(activity) {
-        mutableStateOf(
-            activity != null && ContextCompat.checkSelfPermission(activity, HandTrackingPermission) ==
-                PackageManager.PERMISSION_GRANTED,
-        )
-    }
-    var permissionRequestAttempted by remember { mutableStateOf(false) }
+    var handStatus by remember { mutableStateOf(HandStatus.Starting) }
+    var needsRelease by remember { mutableStateOf(false) }
+    fun hasHandPermission() =
+        ContextCompat.checkSelfPermission(context, HandTrackingPermission) == PackageManager.PERMISSION_GRANTED
     var transition by remember { mutableStateOf<Job?>(null) }
     var closing by remember { mutableStateOf(false) }
     val draftId = "session-draft"
@@ -172,7 +170,7 @@ internal fun FireworkStage(
     var pinned by remember { mutableStateOf(false) }
     val guide = programState.guide
     val guiding = showcase && guide.wants(GuideStop.Sky)
-    val simplify = !guiding && StageEntrance.canSimplify(playback.phase, tools, loadingSky, skyFailed)
+    val simplify = !guiding && StageEntrance.canSimplify(playback.phase, tools, !room && loadingSky, !room && skyFailed)
     LaunchedEffect(guiding, playback.phase) {
         if (guiding && playback.phase == PlaybackPhase.Playing) {
             delay(12000L)
@@ -212,13 +210,8 @@ internal fun FireworkStage(
 
     fun selectHandheld(type: HandheldFireworkType) {
         val next = if (selectedHandheld == type) null else type
-        if (next != selectedHandheld) permissionRequestAttempted = false
         selectedHandheld = next
-        if (
-            next != null && !permissionRequestAttempted && activity != null &&
-            !hasHandTrackingPermission
-        ) {
-            permissionRequestAttempted = true
+        if (next != null && activity != null && !hasHandPermission()) {
             ActivityCompat.requestPermissions(activity, arrayOf(HandTrackingPermission), HandTrackingRequestCode)
         }
     }
@@ -269,31 +262,41 @@ internal fun FireworkStage(
         }
     }
 
-    LaunchedEffect(handTrackingProvider, selectedHandheld != null) {
-        if (selectedHandheld == null) return@LaunchedEffect
-        while (true) {
-            trackingSupport = handTrackingProvider.supportState
-            hasHandTrackingPermission = activity != null &&
-                ContextCompat.checkSelfPermission(activity, HandTrackingPermission) == PackageManager.PERMISSION_GRANTED
-            delay(350)
+    val lifecycle = (activity as? LifecycleOwner)?.lifecycle
+    var resumed by remember(lifecycle) {
+        mutableStateOf(lifecycle?.currentState?.isAtLeast(Lifecycle.State.RESUMED) ?: true)
+    }
+    DisposableEffect(lifecycle, tracking) {
+        val observer = LifecycleEventObserver { owner, _ ->
+            resumed = owner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
+            if (!resumed) tracking.stop()
+        }
+        lifecycle?.addObserver(observer)
+        onDispose {
+            lifecycle?.removeObserver(observer)
+            tracking.stop()
         }
     }
-
-    DisposableEffect(handTrackingProvider, selectedHandheld != null, hasHandTrackingPermission) {
-        if (selectedHandheld != null && hasHandTrackingPermission) {
-            val result = handTrackingProvider.start()
-            Log.i(LogTag, "Hand tracking start=$result support=${handTrackingProvider.supportState}")
-        } else {
-            handTrackingProvider.stop()
+    // Start on Stage entry if permission was granted previously. Switching effects keeps the feed.
+    LaunchedEffect(tracking, sceneReady, resumed, closing, selectedHandheld != null) {
+        if (!sceneReady || !resumed || closing) {
+            tracking.stop()
+            return@LaunchedEffect
         }
-        onDispose { handTrackingProvider.stop() }
+        while (resumed && !closing) {
+            val selected = selectedHandheld != null
+            val status = tracking.poll(hasHandPermission(), selected)
+            if (selected) handStatus = status
+            needsRelease = selected && tracking.needsRelease
+            delay(if (selected) 100L else 500L)
+        }
     }
 
     SpatialView(
         initial = { content, attachments ->
-            scene.initialize(handTrackingProvider, singleShot, showcase, context)
+            scene.initialize(tracking, singleShot, showcase, context)
             scene.field.components[ProgramRenderer::class.java] =
-                ProgramRenderer(scene.field, playback, "stage", scene.drawOrderGroup, scene.deck).also { scene.programRenderer = it }
+                ProgramRenderer(scene.field, playback, "stage", scene.drawOrderGroup, scene.deck, scene.audioRoot).also { scene.programRenderer = it }
             content.addEntity(scene.root)
             scene.field.components[AccessibilityComponent::class.java] =
                 AccessibilityComponent(label = "烟花场地", value = "桌面比例").apply {
@@ -334,7 +337,7 @@ internal fun FireworkStage(
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                                 Column(Modifier.weight(1f)) {
-                                    Text("转动头显旋钮，切换房间与夜空",
+                                    Text("下方可选现实房间或夜空",
                                         style = PicoTheme.typography.titleSmall)
                                     Text("点「指尖」选烟花，拇指和食指捏合点亮，松开熄灭。",
                                         style = PicoTheme.typography.bodyMedium)
@@ -359,25 +362,30 @@ internal fun FireworkStage(
                                 Text(stringResource(R.string.program_failed))
                             }
                             if (showcase) {
-                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    ToggleButton(
+                                        modifier = Modifier.weight(1f), size = ButtonDefaults.Small,
+                                        checked = room, enabled = !closing,
+                                        onCheckedChange = { room = true },
+                                    ) { Text(stringResource(R.string.sky_room)) }
                                     NightSky.entries.forEach { option ->
                                         ToggleButton(
-                                            size = ButtonDefaults.Small, checked = appliedSky == option,
-                                            enabled = !closing && !loadingSky,
+                                            modifier = Modifier.weight(1f), size = ButtonDefaults.Small,
+                                            checked = !room && sky == option, enabled = !closing,
                                             onCheckedChange = {
-                                                if (option != appliedSky || skyFailed) {
+                                                room = false
+                                                if (option != sky || skyFailed) {
                                                     sky = option
+                                                    skyFailed = false
                                                     loadingSky = true
                                                     skyRequest++
                                                 }
                                             },
                                         ) { Text(stringResource(option.title)) }
                                     }
-                                    if (!guiding || loadingSky || skyFailed) Text(stringResource(when {
-                                        loadingSky -> R.string.sky_loading
-                                        skyFailed -> R.string.sky_failed
-                                        else -> R.string.sky_hint
-                                    }))
+                                }
+                                if (!room && (loadingSky || skyFailed)) {
+                                    Text(stringResource(if (loadingSky) R.string.sky_loading else R.string.sky_failed))
                                 }
                             }
                         }
@@ -469,10 +477,15 @@ internal fun FireworkStage(
                                 }
                             }
                             val trackingMessage = when {
-                                !hasHandTrackingPermission -> R.string.handheld_permission_required
-                                trackingSupport == DataProvider.SupportState.WITHOUT_PERMISSION -> R.string.handheld_permission_required
-                                trackingSupport == DataProvider.SupportState.DEVICE_NOT_SUPPORTED -> R.string.handheld_tracking_unavailable
-                                trackingSupport == DataProvider.SupportState.NOT_IN_FULL_SPACE -> R.string.handheld_requires_stage
+                                selectedHandheld == null -> R.string.handheld_select
+                                handStatus == HandStatus.Permission -> R.string.handheld_permission_required
+                                handStatus == HandStatus.Unsupported -> R.string.handheld_tracking_unavailable
+                                handStatus == HandStatus.OutsideStage -> R.string.handheld_requires_stage
+                                handStatus == HandStatus.Starting -> R.string.handheld_starting
+                                handStatus == HandStatus.Recovering -> R.string.handheld_recovering
+                                handStatus == HandStatus.Retry -> R.string.handheld_retry
+                                handStatus == HandStatus.NoHands -> R.string.handheld_no_hands
+                                needsRelease -> R.string.handheld_release
                                 else -> R.string.handheld_hint
                             }
                             Text(stringResource(trackingMessage))
@@ -577,7 +590,8 @@ internal fun FireworkStage(
             } catch (error: Exception) {
                 Log.e(LogTag, "Night sky failed: $target sample=$sample", error)
                 if (sample == 1) {
-                    skyFailed = true
+                    skyFailed = appliedSky != target
+                    if (skyFailed) sky = appliedSky ?: target
                     loadingSky = false
                 }
             } finally {
@@ -586,11 +600,13 @@ internal fun FireworkStage(
             }
         }
     }
-    // Key on first availability only. Neither the 8K upgrade nor sky changes replay the entrance.
-    val skyAvailable = appliedSky != null || skyFailed
-    LaunchedEffect(showcase, skyAvailable) {
-        if (showcase && skyAvailable && skyReveal < 1f) {
-            animate(skyReveal, 1f, animationSpec = tween(StageEntrance.SkyFadeMs, easing = LinearEasing)) {
+    // Keep the panorama cached in room mode. Late 8K uploads never change the user's choice.
+    val skyTarget = StageEntrance.skyTarget(room, appliedSky != null)
+    LaunchedEffect(showcase, skyTarget) {
+        if (showcase && skyReveal != skyTarget) {
+            val duration = if (skyTarget == 1f && playback.phase == PlaybackPhase.Idle && expansion < 1f)
+                StageEntrance.SkyFadeMs else StageEntrance.SwitchMs
+            animate(skyReveal, skyTarget, animationSpec = tween(duration, easing = LinearEasing)) {
                 value, _ -> skyReveal = value
             }
         }
@@ -601,7 +617,7 @@ internal fun FireworkStage(
                 // Run the first texture upload and the field motion concurrently.
                 val ready = launch {
                     withTimeoutOrNull(StageEntrance.MaxWaitMs) {
-                        snapshotFlow { skyReveal }.first { it >= .9f }
+                        snapshotFlow { room || skyFailed || skyReveal >= .9f }.first { it }
                     }
                 }
                 animate(0f, 1f, animationSpec = tween(StageEntrance.ExpandMs, easing = LinearEasing)) {
@@ -666,6 +682,8 @@ private class StageScene {
         private set
     val deck = FireworkField()
     val field: Entity get() = deck.entity
+    lateinit var audioRoot: Entity
+        private set
     private lateinit var placementRoot: Entity
     @Volatile private var pendingTableAnchor: PlaneAnchor? = null
     @Volatile private var clearPlacementRequested = false
@@ -674,12 +692,14 @@ private class StageScene {
     var controls: Entity? = null
     private lateinit var backdrop: UnlitMaterial
     private lateinit var sky: MeshResource
+    private lateinit var skyLayer: Entity
     private var nightTexture: TextureResource? = null
 
     fun applySky(texture: TextureResource, masks: Map<LaunchPosition, TextureResource>) {
         check(!closed)
         backdrop.setBaseColorTexture(texture)
         backdrop.setBaseColor(Color4(1f, 1f, 1f, 1f))
+        backdrop.setOpacity(appliedOpacity.coerceIn(0f, 1f))
         if (masks.isNotEmpty()) deck.bindReflections(masks)
         val previous = nightTexture
         nightTexture = texture
@@ -693,7 +713,7 @@ private class StageScene {
     private var appliedShowcase: Boolean? = null
     private var closed = false
 
-    fun initialize(handTrackingProvider: HandTrackingProvider, singleShot: ProgramShot, showcase: Boolean, context: Context) {
+    fun initialize(tracking: HandTrackingSession, singleShot: ProgramShot, showcase: Boolean, context: Context) {
         root = Entity().apply { setName("firework_stage_root") }
         deck.initialize(drawOrderGroup)
         field.apply {
@@ -705,10 +725,12 @@ private class StageScene {
         }
         check(placementRoot.addChild(field))
         check(root.addChild(placementRoot))
+        audioRoot = Entity().apply { setName("firework_stage_sound") }
+        check(field.addChild(audioRoot))
         field.components[BurstFirework::class.java] =
-            BurstFirework(field, drawOrderGroup, deck).also { burst = it }
+            BurstFirework(field, drawOrderGroup, deck, audioRoot).also { burst = it }
         root.components[HandheldFirework::class.java] =
-            HandheldFirework(root, handTrackingProvider, drawOrderGroup).also { handheld = it }
+            HandheldFirework(root, tracking, drawOrderGroup).also { handheld = it }
 
         backdrop = UnlitMaterial.create(BlendingMode.TRANSPARENT).apply {
             setBaseColor(Color4(0.015f, 0.028f, 0.067f, 1f))
@@ -717,7 +739,7 @@ private class StageScene {
             setOpacity(0f)
         }
         sky = if (showcase) createNightDome() else MeshResource.createSphere(12f)
-        attachModel(root, sky, Vector3(0f, 1.5f, 0f), backdrop).apply {
+        skyLayer = attachModel(root, sky, Vector3(0f, 1.5f, 0f), backdrop).apply {
             components[DrawOrderGroupComponent::class.java] = DrawOrderGroupComponent(drawOrderGroup, 0)
         }
         if (showcase) {
@@ -759,23 +781,29 @@ private class StageScene {
         handheld?.select(handheldType)
         val opacity = StageEntrance.skyOpacity(skyReveal, showcase, expansion)
         if (opacity != appliedOpacity) {
+            skyLayer.enabled = opacity > 0f
             backdrop.setOpacity(opacity)
+            deck.setReflectionVisibility(opacity)
             appliedOpacity = opacity
         }
         if (expansion != appliedExpansion || showcase != appliedShowcase) {
+            val layout = showLayout(expansion, showcase, anchored = placedTableId != null)
             if (placedTableId == null) {
-                placementRoot.components[TransformComponent::class.java]?.position = computeStagePlacement(expansion)
+                placementRoot.components[TransformComponent::class.java]?.position = layout.origin
             }
             controls?.components?.get(TransformComponent::class.java)?.position = controlPosition(expansion)
-            val scale = DisplayCase.fieldScale(expansion, placedTableId != null)
+            val scale = layout.fieldScale
             field.components[TransformComponent::class.java]?.apply {
                 position = if (placedTableId == null) Vector3.ZERO else Vector3(0f, DisplayCase.tableLift(expansion), 0f)
                 scaleVector = Vector3(scale, scale, scale)
             }
-            // Grow spark radii by sqrt(scale) as the field expands, preserving small bright cores.
-            val pointSizeScale = 1f / sqrt(scale)
-            burst?.setPointSizeScale(pointSizeScale)
-            programRenderer?.setPointSizeScale(pointSizeScale)
+            audioRoot.components[TransformComponent::class.java]?.apply {
+                position = layout.soundOffset
+                val ratio = layout.soundScale
+                scaleVector = Vector3(ratio, ratio, ratio)
+            }
+            burst?.setSize(layout.pointScale, layout.bloomScale)
+            programRenderer?.setSize(layout.pointScale, layout.bloomScale)
             deck.updateAppearance(expansion, showcase)
             appliedExpansion = expansion
             appliedShowcase = showcase
@@ -845,6 +873,29 @@ internal fun computeStagePlacement(expansion: Float): Vector3 {
     val t = expansion.coerceIn(0f, 1f)
     // Keep the compact field within the near viewing area, then make room for the expanded show.
     return Vector3(.35f * DisplayCase.opacity(t), 1.15f - 0.23f * t, -1.8f - t)
+}
+
+internal data class ShowLayout(
+    val origin: Vector3,
+    val fieldScale: Float,
+    val pointScale: Float,
+    val bloomScale: Float,
+    val soundScale: Float,
+    val soundOffset: Vector3,
+)
+
+internal fun showLayout(expansion: Float, showcase: Boolean, anchored: Boolean): ShowLayout {
+    val base = computeStagePlacement(expansion)
+    val original = DisplayCase.fieldScale(expansion, anchored)
+    // Wait for the acrylic shell to disappear. Real tables retain their exact contact transform.
+    val t = if (showcase && !anchored) StageEntrance.expansion((expansion - .38f) / .62f) else 0f
+    val origin = Vector3(base.x, base.y + .14f * t, base.z - 1.85f * t)
+    val scale = original + 2.3f * t
+    // Compress only acoustic distance about the nominal viewer. This preserves direction
+    // at the central seat without letting inverse-square attenuation swallow the boom.
+    val ratio = base.z / origin.z
+    val offset = (Vector3(0f, 1.55f, 0f) - origin) * ((1f - ratio) / scale)
+    return ShowLayout(origin, scale, (1f + .12f * t) / sqrt(original), 1f + .32f * t, ratio, offset)
 }
 
 internal data class FireworkFieldAppearance(
@@ -992,11 +1043,21 @@ internal class FireworkField : AutoCloseable {
         }
     }
 
+    private var reflectionVisibility = 0f
+
+    fun setReflectionVisibility(opacity: Float) {
+        reflectionVisibility = opacity
+        reflections.forEach { (position, layer) ->
+            layer.material.setOpacity(opacity)
+            layer.entity.enabled = opacity > 0f && energies[position.ordinal] > 0f && masks.isNotEmpty()
+        }
+    }
+
     fun bindReflections(next: Map<LaunchPosition, TextureResource>) {
         val previous = masks
         reflections.forEach { (position, layer) ->
             layer.material.setBaseColorTexture(next.getValue(position))
-            layer.entity.enabled = energies[position.ordinal] > 0f
+            layer.entity.enabled = reflectionVisibility > 0f && energies[position.ordinal] > 0f
         }
         masks = next.toMap()
         previous.values.forEach { it.close() }
@@ -1012,7 +1073,7 @@ internal class FireworkField : AutoCloseable {
             fun channel(shift: Int) = sqrt(next * NightLight.channel((lightRgb shr shift) and 255)) * 1.7f
             layer.material.setBaseColor(Color4(channel(16), channel(8), channel(0), 1f))
         }
-        if (next == 0f || energy == 0f) layer.entity.enabled = next > 0f && masks.isNotEmpty()
+        if (next == 0f || energy == 0f) layer.entity.enabled = reflectionVisibility > 0f && next > 0f && masks.isNotEmpty()
         energies[direction.ordinal] = next
     }
 
@@ -1082,7 +1143,7 @@ internal class FireworkField : AutoCloseable {
         updateLight(owner, 0f)
     }
 
-    fun updateLight(owner: Any, age: Float) {
+    fun updateLight(owner: Any, age: Float, remaining: Float = FireworkTiming.ShotSeconds - age) {
         if (closed || poolOwner !== owner) return
         if (owner is BurstFirework && smoke != null) {
             val delay = singleSmoke.first().delaySeconds
@@ -1108,10 +1169,15 @@ internal class FireworkField : AutoCloseable {
             val cueAge = if (owner is BurstFirework) age else age - shot.delaySeconds
             if (caseAlpha > .005f) setRim(shot.position,
                 caseAlpha * DisplayCase.rimIntensity(cueAge, shot.shape, litRound.size))
-            if (reflections.isNotEmpty()) reflect(shot, NightLight.energy(cueAge, shot.shape) / litRound.size)
+            if (reflections.isNotEmpty()) reflect(shot,
+                NightLight.reflectedEnergy(cueAge, shot.shape, litRound.size, remaining))
         }
-        val intensity = if (owner is BurstFirework) DisplayCase.poolIntensity(age) else
-            litRound.maxOf { if (age < it.delaySeconds) 0f else DisplayCase.poolIntensity(age - it.delaySeconds) }
+        fun poolAt(t: Float) = when {
+            t < 0f -> 0f
+            reflections.isNotEmpty() && caseAlpha <= .005f -> NightLight.floorLight(t)
+            else -> DisplayCase.poolIntensity(t)
+        }
+        val intensity = if (owner is BurstFirework) poolAt(age) else litRound.maxOf { poolAt(age - it.delaySeconds) }
         val next = (intensity * 60f).roundToInt()
         if (next == level) return
         if (level <= 0 || next == 0) pool?.enabled = next > 0

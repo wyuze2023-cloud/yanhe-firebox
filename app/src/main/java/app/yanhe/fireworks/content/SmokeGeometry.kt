@@ -38,7 +38,7 @@ internal object SmokeGeometry {
             val shot = shots.getOrNull(latest - bank) ?: break
             val lightSource = if (shot.seconds == source.seconds) shot else source
             val lightAge = time - lightSource.launchTime
-            val rgb = lightSource.recipe?.colorAt(lightAge / 1.9f, false) ?: lightSource.palette.spark
+            val rgb = lightSource.recipe?.colorAt(lightAge / NightLight.AfterglowSeconds, false) ?: lightSource.palette.spark
             val echo = NightLight.echo(lightSource.shape, lightAge)
             val age = time - shot.launchTime
             if (age >= FireworkSmoke.Lifetime) break

@@ -15,12 +15,7 @@ import com.pico.spatial.core.ecs.System
 import com.pico.spatial.core.ecs.resource.RawMeshBufferWriter
 import com.pico.spatial.core.math.Quat
 import com.pico.spatial.core.math.Vector3
-import com.pico.spatial.tracking.hand.HandAim
 import com.pico.spatial.tracking.hand.HandJoint
-import com.pico.spatial.tracking.hand.HandPinch
-import com.pico.spatial.tracking.hand.HandPose
-import com.pico.spatial.tracking.hand.HandTrackingData
-import com.pico.spatial.tracking.hand.HandTrackingProvider
 import com.pico.spatial.ui.foundation.dsl.registerSystem
 import com.pico.spatial.ui.foundation.dsl.unregisterSystem
 import kotlin.math.PI
@@ -107,7 +102,7 @@ internal class HandheldFireworkSystem : System() {
 
 internal class HandheldFirework(
     private val owner: Entity,
-    private val provider: HandTrackingProvider,
+    private val tracking: HandTrackingSession,
     drawOrderGroup: DrawOrderGroup,
 ) : Component(), AutoCloseable {
     private val random = Random(62108)
@@ -132,6 +127,7 @@ internal class HandheldFirework(
     private var peakSparkCount = 0
     private var meshNeedsClear = false
     private var holding = false
+    private val pinches = HandPinchInput()
     private var previousFrame: EmissionFrame? = null
     private var previousHand: String? = null
     private var soundEnabled = true
@@ -148,6 +144,8 @@ internal class HandheldFirework(
         peakSparkCount = 0
         selectedType = type
         holding = false
+        pinches.reset()
+        tracking.needsRelease = false
         emissionClock.reset()
         previousFrame = null
         audio.stop()
@@ -161,8 +159,8 @@ internal class HandheldFirework(
         elapsed += delta
         advanceSparks(delta)
         val type = selectedType
-        val data = if (type == null) null else provider.latestData
-        val grip = activeGrip(data)
+        val grip = pinches.update(if (type == null) null else tracking.latest())
+        tracking.needsRelease = pinches.needsRelease
         val wasHolding = holding
         holding = type != null && grip != null
         if (wasHolding && !holding) {
@@ -174,7 +172,7 @@ internal class HandheldFirework(
             if (!wasHolding) {
                 Log.i(
                     Tag,
-                    "Handheld pinch start type=$type hand=${grip.handLabel} dir=(${frame.forward.x},${frame.forward.y},${frame.forward.z})",
+                    "Handheld pinch start type=$type hand=${grip.handLabel} joints=${grip.input.fromJoints}",
                 )
             }
             val previous = if (previousHand == grip.handLabel) previousFrame else null
@@ -216,33 +214,18 @@ internal class HandheldFirework(
         sparkMesh.close()
     }
 
-    private fun activeGrip(data: HandTrackingData?): ActivePinch? {
-        if (data == null) return null
-        val right = data.rightPinch
-        if (right != null && right.isReady && right.pinchValue >= PinchThreshold) {
-            return ActivePinch("right", right, data.right, data.rightAim)
-        }
-        val left = data.leftPinch
-        if (left != null && left.isReady && left.pinchValue >= PinchThreshold) {
-            return ActivePinch("left", left, data.left, data.leftAim)
-        }
-        return null
-    }
-
     private fun buildEmissionFrame(grip: ActivePinch): EmissionFrame {
-        val pinchPos = owner.convertPositionFrom(grip.pinch.pinchPose.position, null)
-        val wristPos = grip.handPose?.joint(HandJoint.Index.WRIST)?.position?.let {
+        val pinchPos = owner.convertPositionFrom(grip.input.position, null)
+        val wristPos = grip.input.hand?.point(HandJoint.Index.WRIST)?.let {
             owner.convertPositionFrom(it, null)
         }
-        val palmPos = grip.handPose?.joint(HandJoint.Index.PALM)?.position?.let {
+        val palmPos = grip.input.hand?.point(HandJoint.Index.PALM)?.let {
             owner.convertPositionFrom(it, null)
         }
-        val fallbackRotation = if (grip.aim != null && grip.aim.isReady) {
-            owner.convertRotationFrom(grip.aim.aimPose.rotation, null)
-        } else {
-            owner.convertRotationFrom(grip.pinch.pinchPose.rotation, null)
-        }
-        val fallbackForward = rotate(fallbackRotation, Vector3(0f, 0f, -1f))
+        val forward = Vector3(0f, 0f, -1f)
+        val fallbackForward = grip.input.rotation?.let {
+            rotate(owner.convertRotationFrom(it, null), forward)
+        } ?: forward
         return computeEmissionFrame(
             pinchPos = pinchPos,
             wristPos = wristPos,
@@ -377,7 +360,7 @@ internal class HandheldFirework(
                 continue
             }
             val progress = (spark.age / spark.lifetime).coerceIn(0f, 1f)
-            val crackle = handheldShimmer(spark.type, progress, spark.age, spark.seed)
+            val crackle = handheldShimmer(spark.type, progress, spark.age, spark.seed + 64 * index)
             val fade = ((1f - progress * progress) * crackle).coerceIn(0f, 1f)
             val tailSeconds = minOf(spark.age, when (spark.type) {
                 HandheldFireworkType.Gatling -> 0.068f
@@ -405,7 +388,7 @@ internal class HandheldFirework(
                 val glint = when (spark.type) {
                     HandheldFireworkType.Gatling -> maxOf(1f - sparkEase(spark.age / .10f), sparkEase((progress - .60f) / .20f))
                     HandheldFireworkType.StarfallScepter -> sparkEase((progress - .22f) / .20f)
-                    else -> .84f + .16f * sin(spark.age * 15f + spark.seed)
+                    else -> .78f + .22f * ((crackle - 1f) / .36f).coerceIn(0f, 1f)
                 }
                 writeStarGlint(
                     buffer, index, spark.x, spark.y, spark.z,
@@ -417,7 +400,7 @@ internal class HandheldFirework(
                     travelZ = spark.velocityZ * minOf(.013f, spark.age),
                 )
             } else {
-                val trailFade = (1f - progress * progress) * (.70f + .30f * crackle)
+                val trailFade = (1f - progress * progress) * (.85f + .15f * crackle)
                 writeGlowStreak(
                     buffer, index, spark.x, spark.y, spark.z,
                     tailX, tailY, tailZ, radius, color, (255f * trailFade).toInt(),
@@ -425,13 +408,6 @@ internal class HandheldFirework(
             }
         }
     }
-
-    private data class ActivePinch(
-        val handLabel: String,
-        val pinch: HandPinch,
-        val handPose: HandPose?,
-        val aim: HandAim?,
-    )
 
     private data class Spark(
         var active: Boolean = false,
@@ -461,7 +437,6 @@ internal class HandheldFirework(
 
     private companion object {
         const val Tag = "YanheHandheld"
-        const val PinchThreshold = 0.68f
         const val PinchTipForwardOffset = 0.02f
         val FairyColors = intArrayOf(0x36DFFF, 0x55F4FF, 0x36B9FF, 0x8CEBFF)
         val GatlingColors = intArrayOf(0x3EA6FF, 0x56D8FF, 0x2D7CFF, 0x66B8FF)
@@ -471,14 +446,10 @@ internal class HandheldFirework(
     }
 }
 
-internal fun handheldShimmer(type: HandheldFireworkType, progress: Float, age: Float, seed: Int): Float =
-    when (type) {
-        HandheldFireworkType.FairyWand ->
-            1f + sparkEase((progress - .30f) / .13f) * (-.18f + .42f * sin(age * (39f + seed % 8) + seed * 2.1f))
-        HandheldFireworkType.StarfallScepter ->
-            1f + sparkEase((progress - .40f) / .14f) * (-.26f + .43f * sin(age * 28f + seed * 1.7f))
-        else -> 1f
-    }
+internal fun handheldShimmer(type: HandheldFireworkType, progress: Float, age: Float, seed: Int): Float {
+    if (type != HandheldFireworkType.FairyWand && type != HandheldFireworkType.StarfallScepter) return 1f
+    return 1f + .36f * SparkFlash.pulse(SparkFlash.key(seed, 0), age, progress)
+}
 
 internal data class EmissionFrame(
     val origin: Vector3,
@@ -536,12 +507,17 @@ private fun crossVector(a: Vector3, b: Vector3): Vector3 = Vector3(
     a.x * b.y - a.y * b.x,
 )
 
+private val handheldRegistration = PlaybackRegistration(
+    { registerSystem<HandheldFireworkSystem>() },
+    { unregisterSystem<HandheldFireworkSystem>() },
+)
+
 @Composable
 internal fun HandheldFireworkEffect(enabled: Boolean) {
     if (enabled) {
         DisposableEffect(Unit) {
-            registerSystem<HandheldFireworkSystem>()
-            onDispose { unregisterSystem<HandheldFireworkSystem>() }
+            handheldRegistration.acquire()
+            onDispose { handheldRegistration.release() }
         }
     }
 }

@@ -120,7 +120,7 @@ internal fun DirectorPanel(state: FireworkProgramState, preview: () -> Unit, wat
                             else -> "本机未配置 AI 编排，精选节目也能微调和另存。"
                         }, color = Color.White, style = PicoTheme.typography.bodyMedium)
                     }
-                } else Text("转动头显旋钮，在房间与夜空之间切换", color = Color.White.copy(alpha = .82f),
+                } else Text("在放映面板选择现实房间或两片夜空", color = Color.White.copy(alpha = .82f),
                     style = PicoTheme.typography.bodyMedium)
             }
         }

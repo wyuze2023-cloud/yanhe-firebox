@@ -31,6 +31,15 @@ class StageEntranceTest {
         assertTrue(StageEntrance.MaxWaitMs >= StageEntrance.ExpandMs)
     }
 
+    @Test fun roomSurvivesLateTextureCompletionAndNeverDimsTheControls() {
+        for (ready in listOf(false, true)) {
+            val target = StageEntrance.skyTarget(room = true, available = ready)
+            assertEquals(0f, StageEntrance.skyOpacity(target, true, 1f), 0f)
+        }
+        assertEquals(0f, StageEntrance.skyTarget(false, false), 0f)
+        assertEquals(1f, StageEntrance.skyTarget(false, true), 0f)
+    }
+
     @Test fun onlyAnUninterruptedShowCanHideSettings() {
         for (phase in PlaybackPhase.entries) {
             assertEquals(phase == PlaybackPhase.Playing, StageEntrance.canSimplify(phase, "", false, false))

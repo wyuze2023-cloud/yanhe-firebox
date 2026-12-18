@@ -30,7 +30,13 @@
     <string name="handheld_flame_fan">火焰折扇</string>
     <string name="handheld_light_painting">流光光绘棒</string>
     <string name="handheld_starfall_scepter">星瀑权杖</string>
-    <string name="handheld_hint">选择效果后，用拇指和食指捏合即可朝指尖前方发射粒子，松开手指后余火自然熄灭。</string>
+    <string name="handheld_select">先选一种烟花，再用拇指和食指捏合。</string>
+    <string name="handheld_starting">正在识别双手…</string>
+    <string name="handheld_recovering">正在恢复手部追踪…</string>
+    <string name="handheld_retry">暂时没有手部数据。取消选择后再点一次重试。</string>
+    <string name="handheld_no_hands">请将手移到视野内，露出拇指和食指。</string>
+    <string name="handheld_release">先松开手指，再捏合点燃。</string>
+    <string name="handheld_hint">已就绪，捏合拇指和食指，朝指尖前方发射。</string>
     <string name="handheld_permission_required">允许手部追踪后即可捏合发射烟花粒子；被拒绝时切换效果可再次请求。</string>
     <string name="handheld_tracking_unavailable">当前模拟器或设备没有提供手部追踪数据。</string>
     <string name="handheld_requires_stage">手部追踪需要在沉浸式放映场地中运行。</string>
@@ -120,7 +126,7 @@
     <string name="program_export_failed">导出失败，请重试。</string>
     <string name="sky_rogland">荒原银河</string>
     <string name="sky_satara">无灯草原</string>
-    <string name="sky_hint">旋钮调节虚实</string>
+    <string name="sky_room">现实房间</string>
     <string name="sky_loading">夜空加载中</string>
-    <string name="sky_failed">加载失败，点按重试</string>
+    <string name="sky_failed">加载失败，重选夜空</string>
 </resources>

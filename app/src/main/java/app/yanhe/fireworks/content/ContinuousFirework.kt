@@ -155,7 +155,7 @@ internal class AnimatedFireworkMesh(
             pointCount,
             BoundingBox(
                 center = Vector3(0f, 0.02f, 0f),
-                halfExtent = if (shot == null) Vector3(0.50f, 0.62f, 0.48f) else Vector3(0.85f, 1.04f, 0.54f),
+                halfExtent = if (shot == null) Vector3(0.50f, 0.62f, 0.48f) else Vector3(1.32f, 1.46f, 1f),
             ),
             writer = writer,
             drawOrderGroup = drawOrderGroup,
@@ -166,7 +166,8 @@ internal class AnimatedFireworkMesh(
         mesh.entity.enabled = visible
     }
 
-    fun setPointSizeScale(scale: Float) {
+    fun setSize(scale: Float, bloom: Float) {
+        geometry.bloomScale = bloom
         geometry.pointSizeScale = scale.coerceIn(0.20f, 1f)
     }
 
@@ -184,7 +185,9 @@ internal class AnimatedFireworkMesh(
 internal class FireworkFrame(private val pointCount: Int, private val shot: ProgramShot?, reflected: Boolean = false) {
     private val side = if (reflected) -1f else 1f
     var pointSizeScale = 1f
+    var bloomScale = 1f
     private val rayCount = (pointCount - 64) / 3
+    private val flashKeys = IntArray(rayCount) { SparkFlash.key(shot?.seed ?: 238, it) }
     private val raysX = FloatArray(rayCount)
     private val raysY = FloatArray(rayCount)
     private val raysZ = FloatArray(rayCount)
@@ -399,6 +402,17 @@ internal class FireworkFrame(private val pointCount: Int, private val shot: Prog
         }
     }
 
+    // Round off only the outermost flight paths. The closest sparks of a
+    // large side shell otherwise pass outside the forward view during a salvo.
+    private fun edgeScale(dx: Float, dz: Float, centre: Float): Float {
+        if (bloomScale <= 1f) return 1f
+        val edge = kotlin.math.abs(centre + dx) + dz * 1.1f
+        if (edge <= .76f) return 1f
+        val excess = edge - .76f
+        val reduction = excess * excess / (.135f + excess)
+        return 1f - reduction / (edge - kotlin.math.abs(centre)) * ((bloomScale - 1f) / .32f).coerceIn(0f, 1f)
+    }
+
     fun writeFrame(buffer: ByteBuffer, seconds: Float) {
         val cool = shot == null && seconds >= CycleSeconds
         val time = if (cool) seconds - CycleSeconds else seconds
@@ -413,7 +427,7 @@ internal class FireworkFrame(private val pointCount: Int, private val shot: Prog
             writeLaunch(buffer, x, y, launch, palette, recipe)
             return
         }
-        val reach = if (shot == null) 0.40f else 0.36f * shot.formation.radiusScale(shot.position)
+        val reach = if (shot == null) 0.40f else 0.36f * shot.formation.radiusScale(shot.position) * bloomScale
         val shape = shot?.shape
         val isHeart = shape == BurstShape.Heart
         val isWillow = recipe?.pattern == FireworkPattern.WillowRain || shape == BurstShape.Willow
@@ -464,21 +478,14 @@ internal class FireworkFrame(private val pointCount: Int, private val shot: Prog
             val progress = (rayAge / lifetimes[ray]).coerceIn(0f, 1f)
             val fade = if (isHeart) FireworkTiming.heartOpacity(rayAge, lifetimes[ray])
                 else 1f - progress * progress * progress
-            val glitter = if (ray % 4 == 2) sparkEase((progress - .42f) / .10f) else 0f
+            val key = flashKeys[ray]
+            val group = SparkFlash.group(key)
+            val twinkle = SparkFlash.pulse(key, rayAge / FireworkTiming.MotionRate, progress)
             val crackle = if (shape == BurstShape.Crackling) sparkEase((age - delay) / .14f) else 0f
             val secondary = if (shape == BurstShape.Crossette || shape == BurstShape.Crackling) {
                 sparkEase((age - delay) / .045f) * sparkEase((delay + .22f - age) / .11f)
             } else 0f
-            val twinkle = maxOf(glitter, crackle)
-            val base = 1f - .18f * progress + .18f * progress * sin(age * 29f + ray * 2.4f)
-            val shimmer = if (twinkle > 0f) {
-                val variation = ((ray * 17) % 13 - 6) * .8f
-                val phase = ray * 3.7f
-                val wave = sin(age * (39f + variation) + phase)
-                val fast = if (crackle > 0f) sin(age * (54f + variation) + phase) else wave
-                val pulse = .73f + .36f * (wave + (fast - wave) * crackle)
-                base + (pulse - base) * twinkle
-            } else base
+            val shimmer = 1f - .18f * progress + .36f * twinkle
             val ignition = if (isDoubleStage) sparkEase(rayAge / .075f) else 1f
             val light = 255f * fade * brightness[ray] * shimmer * ignition
             val radius = sizes[ray] * (1f - progress * 0.42f) * pointSizeScale
@@ -527,21 +534,24 @@ internal class FireworkFrame(private val pointCount: Int, private val shot: Prog
                 age - delay
             } else 0f
             val subReach = when (shape) {
-                BurstShape.Crossette -> if (subAge > 0f) (ln(1f + 3.2f * 0.95f * subAge) / 3.2f) * 0.24f else 0f
-                BurstShape.Crackling -> if (subAge > 0f) (ln(1f + 3.6f * 1.15f * subAge) / 3.6f) * 0.18f else 0f
+                BurstShape.Crossette -> if (subAge > 0f) (ln(1f + 3.2f * 0.95f * subAge) / 3.2f) * 0.24f * bloomScale else 0f
+                BurstShape.Crackling -> if (subAge > 0f) (ln(1f + 3.6f * 1.15f * subAge) / 3.6f) * 0.18f * bloomScale else 0f
                 else -> 0f
             }
             val breezeWeight = ((progress - 0.45f) / 0.55f).coerceIn(0f, 1f)
             val breezeScale = if (isWillow || shape == BurstShape.Palm || shape == BurstShape.Chrysanthemum) 0.022f else 0.009f
             val breezeX = breezeWeight * breezeScale * sin(age * 1.9f + ray * 0.13f)
             val breezeZ = breezeWeight * breezeScale * cos(age * 1.6f + ray * 0.17f)
-            val headX = x + side * (dirX * raySpread + subX[ray] * subReach + breezeX)
+            val dx = side * (dirX * raySpread + subX[ray] * subReach + breezeX)
+            val dz = dirZ * raySpread + subZ[ray] * subReach + breezeZ
+            val edge = edgeScale(dx, dz, x)
+            val headX = x + dx * edge
             val headY = y + rawY * raySpread - gravity * rayAge * rayAge + subY[ray] * subReach
-            val headZ = dirZ * raySpread + subZ[ray] * subReach + breezeZ
-            val hero = ray % 7 == 0 || (recipe != null && ray % 6 == 0)
-            val glint = if (hero) .88f + .12f * sin(ray * 1.7f + age * 12f)
-                else if (twinkle > 0f) maxOf(secondary, twinkle * (.5f + .5f * sin(age * (21f + ray % 9) + ray * 3.7f)))
-                else secondary
+            val headZ = dz * edge
+            val glint = maxOf(secondary, when {
+                group >= 90 -> twinkle
+                else -> .54f * twinkle
+            })
             var previousX = headX
             var previousY = headY
             var previousZ = headZ
@@ -559,8 +569,8 @@ internal class FireworkFrame(private val pointCount: Int, private val shot: Prog
                     (sampleAge - delay).coerceAtLeast(0f)
                 } else 0f
                 val sampleSubReach = when (shape) {
-                    BurstShape.Crossette -> if (sampleSubAge > 0f) (ln(1f + 3.2f * 0.95f * sampleSubAge) / 3.2f) * 0.24f else 0f
-                    BurstShape.Crackling -> if (sampleSubAge > 0f) (ln(1f + 3.6f * 1.15f * sampleSubAge) / 3.6f) * 0.18f else 0f
+                    BurstShape.Crossette -> if (sampleSubAge > 0f) (ln(1f + 3.2f * 0.95f * sampleSubAge) / 3.2f) * 0.24f * bloomScale else 0f
+                    BurstShape.Crackling -> if (sampleSubAge > 0f) (ln(1f + 3.6f * 1.15f * sampleSubAge) / 3.6f) * 0.18f * bloomScale else 0f
                     else -> 0f
                 }
                 val sampleBreeze = ((sampleAge / lifetimes[ray] - 0.45f) / 0.55f).coerceIn(0f, 1f)
@@ -573,6 +583,9 @@ internal class FireworkFrame(private val pointCount: Int, private val shot: Prog
                 var tailY = y + rawY * trailSpread - gravity * sampleAge * sampleAge + subY[ray] * sampleSubReach
                 var tailZ = (rawX * previousSin + rawZ * previousCos) * trailSpread + subZ[ray] * sampleSubReach +
                     sampleBreeze * breezeScale * cos(sampleAge * 1.6f + ray * 0.17f)
+                val tailEdge = edgeScale(tailX - x, tailZ, x)
+                tailX = x + (tailX - x) * tailEdge
+                tailZ *= tailEdge
                 if (section == 0) {
                     // Approximate 13 ms of travel, bounded to the distance already covered.
                     val exposure = .013f * FireworkTiming.MotionRate / (rayAge - sampleAge).coerceAtLeast(.013f)
@@ -599,7 +612,7 @@ internal class FireworkFrame(private val pointCount: Int, private val shot: Prog
                 val trailFade = if (isHeart) FireworkTiming.heartOpacity(trailAge, trailLife)
                     else 1f - trailProgress * trailProgress * trailProgress
                 val cutoff = sparkEase(minOf(lifetimes[ray] + .19f - rayAge, MotionSeconds - age) / .30f)
-                val warmth = 1f - .18f * progress - .10f * twinkle + .055f * progress * sin(trailAge * 13f + ray * 2.4f)
+                val warmth = 1f - .20f * progress
                 val trailLight = 255f * brightness[ray] * trailFade * cutoff * warmth * ignition
                 writeGlowStreak(
                     buffer, point + 1 + section,
@@ -684,7 +697,7 @@ internal class FireworkFrame(private val pointCount: Int, private val shot: Prog
         for (ring in 0..1) {
             val ringAge = age - ring * 0.10f
             val progress = (ringAge / 0.64f).coerceIn(0f, 1f)
-            val reach = if (shot == null) 0.34f else 0.39f * shot.formation.radiusScale(shot.position)
+            val reach = if (shot == null) 0.34f else 0.39f * shot.formation.radiusScale(shot.position) * bloomScale
             val radius = 0.025f + reach * progress * (2f - progress)
             val tiltX = if (ring == 0) 0.55f else -0.62f
             val tiltZ = if (ring == 0) 0.32f else -0.44f
@@ -715,7 +728,7 @@ internal class FireworkFrame(private val pointCount: Int, private val shot: Prog
         for (ember in 0 until 12) {
             val ray = ember * rayCount / 12
             val progress = (age / MotionSeconds).coerceIn(0f, 1f)
-            val spread = age / (age + 0.5f) * 0.21f
+            val spread = age / (age + 0.5f) * 0.21f * bloomScale
             val light = ((1f - progress) * (1f - progress) * 185f).toInt()
             writeStarGlint(buffer, start + 48 + ember,
                 x + side * raysX[ray] * spread, y + raysY[ray] * spread - gravity * 0.8f * age * age,

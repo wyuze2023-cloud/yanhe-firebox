@@ -23,10 +23,10 @@ internal object FireworkSmoke {
 
     fun illumination(age: Float, flashAge: Float, distance: Float): Float {
         if (flashAge < 0f) return 0f
-        val tail = (1f - flashAge / 1.9f).coerceAtLeast(0f)
-        val flash = (1f - flashAge / .45f).coerceAtLeast(0f)
+        val tail = (1f - flashAge / NightLight.AfterglowSeconds).coerceAtLeast(0f)
+        val flash = (1f - flashAge / .55f).coerceAtLeast(0f)
         val falloff = 1f / (1f + 3.8f * abs(distance))
         // Old smoke catches the next flash before the new plume is fully formed.
-        return sqrt(density(age) * falloff) * (.32f * flash + .22f * tail)
+        return sqrt(density(age) * falloff) * (.38f * flash + .30f * tail)
     }
 }

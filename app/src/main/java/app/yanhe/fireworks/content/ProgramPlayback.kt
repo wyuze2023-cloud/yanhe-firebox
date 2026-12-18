@@ -97,10 +97,12 @@ internal class BurstFirework(
     private val owner: Entity,
     private val drawOrderGroup: DrawOrderGroup? = null,
     private val deck: FireworkField? = null,
+    private val audioRoot: Entity = owner,
 ) : Component(), AutoCloseable {
     private var shot = DefaultShot
     private var mesh = AnimatedFireworkMesh(owner, ProgramPointCount, shot, drawOrderGroup).apply { setVisible(false) }
     private var pointSizeScale = 1f
+    private var bloomScale = 1f
     private var age = FireworkTiming.ShotSeconds
     private var awaitingFirstFrame = false
     private var soundEnabled = true
@@ -109,7 +111,7 @@ internal class BurstFirework(
     fun play(selectedShot: ProgramShot = DefaultShot, withSound: Boolean = true) {
         if (selectedShot != shot) {
             val nextMesh = AnimatedFireworkMesh(owner, ProgramPointCount, selectedShot, drawOrderGroup).apply {
-                setPointSizeScale(pointSizeScale)
+                setSize(pointSizeScale, bloomScale)
             }
             mesh.close()
             shot = selectedShot
@@ -119,7 +121,7 @@ internal class BurstFirework(
         deck?.lightAtLaunch(this, shot)
         audio?.stop()
         if (withSound && soundEnabled) {
-            val sound = audio ?: FireworkAudio(owner, "single").also { audio = it }
+            val sound = audio ?: FireworkAudio(audioRoot, "single").also { audio = it }
             sound.start(shot, true)
         }
         awaitingFirstFrame = mesh.update(age, 0) != MeshWrite.Updated
@@ -139,9 +141,10 @@ internal class BurstFirework(
         if (!enabled) audio?.stop()
     }
 
-    fun setPointSizeScale(scale: Float) {
+    fun setSize(scale: Float, bloom: Float) {
+        bloomScale = bloom
         pointSizeScale = scale
-        mesh.setPointSizeScale(scale)
+        mesh.setSize(scale, bloom)
     }
 
     fun advance(deltaSeconds: Float) {
@@ -178,6 +181,7 @@ internal class ProgramRenderer(
     private val surface: String,
     private val drawOrderGroup: DrawOrderGroup? = null,
     private val deck: FireworkField? = null,
+    private val audioRoot: Entity = owner,
 ) : Component(), AutoCloseable {
     private var preparedRun: ProgramClock? = null
     private val meshes = mutableMapOf<Int, AnimatedFireworkMesh>()
@@ -185,11 +189,13 @@ internal class ProgramRenderer(
     private var currentRound = emptyList<ProgramShot>()
     private val visible = mutableSetOf<Int>()
     private var pointSizeScale = 1f
-    private val audio = FireworkAudio(owner, surface)
+    private var bloomScale = 1f
+    private val audio = FireworkAudio(audioRoot, surface)
 
-    fun setPointSizeScale(scale: Float) {
+    fun setSize(scale: Float, bloom: Float) {
+        bloomScale = bloom
         pointSizeScale = scale.coerceIn(0.20f, 1f)
-        meshes.values.forEach { it.setPointSizeScale(pointSizeScale) }
+        meshes.values.forEach { it.setSize(pointSizeScale, bloomScale) }
     }
 
     fun advance(deltaSeconds: Float) {
@@ -234,7 +240,8 @@ internal class ProgramRenderer(
             }
             if (active.isNotEmpty()) {
                 val elapsed = (run.seconds - currentRound.first().seconds).toFloat()
-                deck?.updateLight(this, elapsed)
+                val next = run.upcoming?.first()?.seconds ?: run.durationSeconds
+                deck?.updateLight(this, elapsed, (next - run.seconds).toFloat())
                 for (shot in active) {
                     val age = (run.seconds - shot.launchTime).toFloat()
                     if (age < 0f) continue
@@ -275,7 +282,7 @@ internal class ProgramRenderer(
         val mesh = AnimatedFireworkMesh(owner, ProgramPointCount, shot, drawOrderGroup,
             reflected = preparedRun?.reflectedIds?.contains(shot.id) == true)
         meshes[shot.id] = mesh
-        mesh.setPointSizeScale(pointSizeScale)
+        mesh.setSize(pointSizeScale, bloomScale)
         mesh.setVisible(false)
     }
 

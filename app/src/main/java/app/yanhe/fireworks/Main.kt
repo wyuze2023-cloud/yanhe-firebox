@@ -29,7 +29,6 @@ import com.pico.spatial.ui.foundation.dsl.WorldScale
 import com.pico.spatial.ui.platform.LengthUnit
 import com.pico.spatial.ui.platform.containers.LocalSpatialNavigator
 import com.pico.spatial.ui.platform.containers.OpenStageResult
-import com.pico.spatial.ui.foundation.dsl.Immersion
 import com.pico.spatial.ui.platform.containers.StageStyle
 import com.pico.spatial.ui.foundation.dsl.Stage
 import kotlinx.coroutines.CancellationException
@@ -129,8 +128,7 @@ fun mainApp(scope: SpatialAppScope) =
                     },
                     onOpenStage = { showcase ->
                         enterStage(showcase) {
-                            navigator.openStage(FireworkStageId,
-                                if (showcase) StageStyle.Progressive else StageStyle.Mixed)
+                            navigator.openStage(FireworkStageId, StageStyle.Mixed)
                         }
                     },
                     openingStage = opening,
@@ -167,14 +165,14 @@ fun mainApp(scope: SpatialAppScope) =
                     canEnter = program.ready && !opening && !stageVisible.value,
                     onEnter = {
                         enterStage(true) {
-                            navigator.openStage(FireworkStageId, StageStyle.Progressive)
+                            navigator.openStage(FireworkStageId, StageStyle.Mixed)
                         }
                     },
                 )
             }
         }
-        // At zero the system hides the exit panel along with the scene.
-        Stage(id = FireworkStageId, immersion = Immersion(default = 100, min = 10, max = 100)) {
+        // Mixed keeps the controls and sparks visible even with the panorama hidden.
+        Stage(id = FireworkStageId) {
             PicoTheme {
                 FireworkStage(
                     MainWindowId,

@@ -121,6 +121,34 @@ class ParticleContinuityTest {
         assertSame(jump, interpolateEmission(start, jump, .25f))
     }
 
+    @Test fun shortFlashesStaySparseAndLeaveMostTrajectoriesSteady() {
+        val keys = IntArray(rays) { SparkFlash.key(113, it) }
+        val seen = BooleanArray(rays)
+        var peak = 0
+        var sustained = 0
+        val run = IntArray(rays)
+        for (tick in 0..2400 step 2) {
+            val seconds = tick / 1000f
+            var bright = 0
+            for ((i, key) in keys.withIndex()) {
+                val pulse = SparkFlash.pulse(key, seconds, seconds / 2.4f)
+                assertTrue(pulse in 0f..1f)
+                if (SparkFlash.group(key) < 65) assertEquals(0f, pulse, 0f)
+                if (pulse > 0f) {
+                    sustained = maxOf(sustained, ++run[i])
+                } else run[i] = 0
+                if (pulse > .85f) {
+                    seen[i] = true
+                    bright++
+                }
+            }
+            peak = maxOf(peak, bright)
+        }
+        assertTrue(seen.count { it } in 320..465)
+        assertTrue(peak in 8..65)
+        assertTrue(sustained * 2 in 75..108)
+    }
+
     @Test fun handheldGlitterNeverBlinksOutOrHardSwitches() {
         for (type in HandheldFireworkType.entries) {
             val lifetime = type.effectProfile.lifetimeSeconds * .78f
