@@ -39,8 +39,10 @@ private class SpatialSoundVoice(owner: Entity, name: String, volume: Float, reve
         entity.components[TransformComponent::class.java]?.position = value
     }
 
+    var extraRise = 0f
+
     fun follow(shot: ProgramShot, age: Float, lane: Int, pitch: Int) {
-        val point = FireworkSoundPath.position(shot, age, lane, pitch)
+        val point = FireworkSoundPath.position(shot, age, lane, pitch, extraRise)
         position(Vector3(point.x, point.y, point.z))
     }
 
@@ -153,6 +155,8 @@ private class SpatialCompanions(
 
     private fun inWindow(age: Float) = if (isAscent) FireworkSoundVariation.ascentActive(age)
         else FireworkSpatialMix.active(age)
+
+    fun setRise(rise: Float) = voices.forEach { it.extraRise = rise }
 
     fun load(owner: Entity) = protect {
         for (lane in lanes) {
@@ -285,6 +289,13 @@ internal class FireworkAudio(
         }
     }
 
+    fun setRise(rise: Float) {
+        voices.forEach { it.extraRise = rise }
+        embers.setRise(rise)
+        depth.setRise(rise)
+        ascent.setRise(rise)
+    }
+
     fun startCue(round: List<ProgramShot>, shot: ProgramShot, enabled: Boolean, age: Float) {
         // One shared ascent and reflection bed, one spatial main voice per launch point.
         val lead = if (shot.formation.chase) round.minBy { it.delaySeconds }
@@ -388,6 +399,95 @@ internal class FireworkAudio(
     }
 
     private companion object { const val Tag = "YanheAudio" }
+}
+
+/** Only whole programmes own these two sources. Isolate failures from the aerial sound bank. */
+internal class GroundAudio(owner: Entity, private val surface: String) : AutoCloseable {
+    private val voices = mutableListOf<SpatialSoundVoice>()
+    private val tracks = mutableMapOf<GroundStyle, MutableList<AudioResource>>()
+    private val beats = intArrayOf(-1, -1)
+    private val offsets = FloatArray(2)
+    private var current: GroundCue? = null
+
+    init {
+        protect {
+            for (side in -1..1 step 2) {
+                val voice = SpatialSoundVoice(owner, "firework-$surface-ground-$side", GroundSound.Level, .045f)
+                voices += voice
+                voice.position(Vector3(GroundCue.origin(side), GroundCue.Base, 0f))
+            }
+            for (style in GroundStyle.entries) {
+                val clips = mutableListOf<AudioResource>()
+                tracks[style] = clips
+                repeat(GroundSound.count(style)) { take ->
+                    val file = GroundSound.file(style, take)
+                    clips += AudioResource.load("yanhe-$surface-$file", "asset://audio/$file", LoadType.FROM_ASSETS)
+                }
+            }
+            Log.i("YanheAudio", "$surface ground ready clips=${tracks.values.sumOf { it.size }}")
+        }
+    }
+
+    fun update(cue: GroundCue, elapsed: Float, paused: Boolean, enabled: Boolean) = protect {
+        if (voices.isEmpty()) return@protect
+        if (current !== cue) {
+            stop()
+            current = cue
+        }
+        val gain = if (enabled) GroundSound.gain(cue, elapsed) else 0f
+        // Prepare both controllers before a simultaneous launch. Never queue a
+        // missed beat or advance another timer while the show is paused.
+        var starts = 0
+        voices.forEachIndexed { index, voice ->
+            val side = 2 * index - 1
+            val local = elapsed - cue.offset(side)
+            val beat = GroundSound.beat(cue.style, local)
+            if (beats[index] != beat) {
+                voice.stop()
+                beats[index] = beat
+                if (beat >= 0) {
+                    offsets[index] = GroundSound.startAt(cue.style, local - beat * GroundCue.CandleBeat)
+                    if (offsets[index] < 0f) return@forEachIndexed
+                    val take = GroundSound.take(cue, side, beat)
+                    voice.prepare(tracks.getValue(cue.style)[take], false, gain)
+                    starts = starts or (1 shl index)
+                }
+            } else if (voice.active) {
+                voice.gain(gain)
+                voice.pause(paused)
+            }
+        }
+        if (starts != 0) {
+            voices.forEachIndexed { i, voice -> if (starts and (1 shl i) != 0) voice.begin() }
+            voices.forEachIndexed { i, voice ->
+                if (starts and (1 shl i) == 0) return@forEachIndexed
+                voice.seek(offsets[i])
+                if (paused) voice.pause(true)
+            }
+            Log.i("YanheAudio", "$surface ground play style=${cue.style} sides=$starts elapsed=$elapsed muted=${!enabled}")
+        }
+    }
+
+    fun stop() {
+        current = null
+        beats.fill(-1)
+        voices.forEach { runCatching { it.stop() } }
+    }
+
+    private inline fun protect(action: () -> Unit) {
+        try { action() } catch (error: Exception) {
+            Log.w("YanheAudio", "$surface ground audio unavailable", error)
+            close()
+        }
+    }
+
+    override fun close() {
+        stop()
+        voices.forEach { it.close() }
+        voices.clear()
+        tracks.values.forEach { group -> group.forEach { runCatching { it.close() } } }
+        tracks.clear()
+    }
 }
 
 /** Four native loops and a two-voice, emission-triggered Gatling sound with bounded release. */

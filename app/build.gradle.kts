@@ -1,3 +1,5 @@
+import java.security.MessageDigest
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
@@ -5,15 +7,41 @@ plugins {
 }
 
 android {
-    // Opt-in native runtime. Model weights are downloaded separately after user consent.
+    // Builds with a native director must also work on a completely offline headset.
     if (providers.gradleProperty("directorRuntime").isPresent) {
-        val suffix = if (providers.gradleProperty("directorRuntime").orNull == "cpu") "-cpu" else ""
+        // The Snapdragon runtime links OpenCL even in CPU mode. Space Pro does not
+        // expose that dependency to our executable. Keep HTP opt-in for lab builds.
+        val suffix = if (providers.gradleProperty("directorRuntime").orNull == "htp") "" else "-cpu"
         val runtime = rootProject.file(".pico/qwen2b/runtime$suffix")
         require(runtime.resolve("jniLibs/arm64-v8a/libdirector.so").isFile) {
-            "Run python tools/prepare_director.py before building with -PdirectorRuntime"
+            "Run python tools/prepare_director.py --cpu and build with -PdirectorRuntime=cpu"
         }
         sourceSets.getByName("main").jniLibs.srcDir(runtime.resolve("jniLibs"))
         sourceSets.getByName("main").assets.srcDir(runtime.resolve("assets"))
+        val archive = rootProject.file(".pico/qwen2b/yanhe-r3.zip")
+        require(archive.isFile) { "Missing offline R3 archive: $archive (see README.md)" }
+        val offlineAssets = tasks.register<Sync>("prepareOfflineDirector") {
+            from(archive) { into("director") }
+            into(layout.buildDirectory.dir("generated/offlineDirector"))
+            doFirst {
+                val digest = MessageDigest.getInstance("SHA-256")
+                archive.inputStream().use { input ->
+                    val buffer = ByteArray(1024 * 1024)
+                    while (true) {
+                        val count = input.read(buffer)
+                        if (count < 0) break
+                        digest.update(buffer, 0, count)
+                    }
+                }
+                check(digest.digest().joinToString("") { "%02x".format(it) } ==
+                    "1396280961966da6d67f7b7411fe9ee2c929290a02c8fb5816304efdb9bfcddf") {
+                    "Unexpected R3 archive. Use the pinned ZIP from README.md."
+                }
+            }
+        }
+        sourceSets.getByName("main").assets.srcDir(layout.buildDirectory.dir("generated/offlineDirector"))
+        tasks.named("preBuild") { dependsOn(offlineAssets) }
+        androidResources.noCompress += "zip"
         packaging.jniLibs.useLegacyPackaging = true
         packaging.jniLibs.keepDebugSymbols.add("**/libdirector.so")
         packaging.jniLibs.keepDebugSymbols.add("**/libggml-htp-*.so")
@@ -34,7 +62,7 @@ android {
 
     buildTypes {
         debug {
-            versionNameSuffix = "-rc6"
+            versionNameSuffix = "-rc10"
             if (providers.gradleProperty("sideBySideDebug").orNull != "false") {
                 applicationIdSuffix = ".debug"
             }
@@ -51,7 +79,7 @@ android {
             matchingFallbacks += "release"
             // Sideloadable competition build. Shares test data, never the store identity.
             applicationIdSuffix = ".debug"
-            versionNameSuffix = "-rc6"
+            versionNameSuffix = "-rc10"
             signingConfig = signingConfigs.getByName("debug")
             isDebuggable = false
         }

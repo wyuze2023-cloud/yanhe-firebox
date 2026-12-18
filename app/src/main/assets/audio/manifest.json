@@ -1,5 +1,5 @@
 {
-  "generator": "Original synthesis, revision 13. Retimed ascent and secondary bursts, with R12 mix levels and unchanged handheld clips.",
+  "generator": "Original synthesis, revision 14. Paired ground effects with unchanged R13 main and handheld clips.",
   "sample_rate": 48000,
   "channels": 1,
   "seed": 238617937,
@@ -571,7 +571,7 @@
     ]
   },
   "handheld_generation": "Existing WAV bytes preserved",
-  "pcm_bytes": 16310400,
+  "pcm_bytes": 16767840,
   "assets": [
     {
       "file": "firework-low.wav",
@@ -1322,6 +1322,76 @@
       "loop": false,
       "boundary_step": null,
       "sha256": "b5ff67ec19013c87f9bd08548fd0073afb817b9806d88219d39218c97c47e609"
+    },
+    {
+      "file": "ground-fountain-1.wav",
+      "seconds": 1.3,
+      "sample_peak_dbfs": -15.107,
+      "estimated_true_peak_dbtp": -14.926,
+      "rms_dbfs": -34.895,
+      "loop": false,
+      "boundary_step": null,
+      "sha256": "aabb80e4cf5589701a3b425f71a8d6905e0dd9113b27b2a854b1c528624f66b4"
+    },
+    {
+      "file": "ground-fountain-2.wav",
+      "seconds": 1.3,
+      "sample_peak_dbfs": -15.254,
+      "estimated_true_peak_dbtp": -15.249,
+      "rms_dbfs": -34.895,
+      "loop": false,
+      "boundary_step": null,
+      "sha256": "eef2b24d8b2b7270d57035ef4f4e03ce592d627aa21ba263c020798c9b55e64d"
+    },
+    {
+      "file": "ground-candle-1.wav",
+      "seconds": 0.245,
+      "sample_peak_dbfs": -12.844,
+      "estimated_true_peak_dbtp": -12.803,
+      "rms_dbfs": -30.752,
+      "loop": false,
+      "boundary_step": null,
+      "sha256": "2f376149648462e57aa7cf8ae380e84ce87cb6d86c56648ffb085d2a37473e4c"
+    },
+    {
+      "file": "ground-candle-2.wav",
+      "seconds": 0.245,
+      "sample_peak_dbfs": -12.722,
+      "estimated_true_peak_dbtp": -12.715,
+      "rms_dbfs": -30.752,
+      "loop": false,
+      "boundary_step": null,
+      "sha256": "9cfdd07849517382dc48f2a347633ec5612f2ba9b68c650b2f32a95f75853322"
+    },
+    {
+      "file": "ground-candle-3.wav",
+      "seconds": 0.245,
+      "sample_peak_dbfs": -12.895,
+      "estimated_true_peak_dbtp": -12.885,
+      "rms_dbfs": -30.752,
+      "loop": false,
+      "boundary_step": null,
+      "sha256": "27709e83ff62084121017be33f8c8ea73a263f675341f2e9ab04f46a18ef043c"
+    },
+    {
+      "file": "ground-lance-1.wav",
+      "seconds": 0.715,
+      "sample_peak_dbfs": -18.709,
+      "estimated_true_peak_dbtp": -18.703,
+      "rms_dbfs": -32.396,
+      "loop": false,
+      "boundary_step": null,
+      "sha256": "8e4180a3f36a92e7784e0cd98d3dc1b4b53dd1bac5066c1f9d6392f9dbe896cd"
+    },
+    {
+      "file": "ground-lance-2.wav",
+      "seconds": 0.715,
+      "sample_peak_dbfs": -18.346,
+      "estimated_true_peak_dbtp": -18.29,
+      "rms_dbfs": -32.396,
+      "loop": false,
+      "boundary_step": null,
+      "sha256": "f58cb8ad7d30ce4b7769d846897e84310a187fe346ac6d111411e0d9068cdc25"
     }
   ]
 }

@@ -61,7 +61,10 @@ internal object DisplayCase {
             for (i in 0..48) {
                 val x = span * (i / 24f - 1f)
                 val d = x - lane.x * 1.47f
-                val falloff = exp(-10f * d * d) * (1f - (abs(x) / span).let { it * it * it * it })
+                // Start fading only near the rounded ends. The wider wing lanes
+                // otherwise move the brightest reflection back towards the centre.
+                val edge = ((span - abs(x)) / .15f).coerceIn(0f, 1f)
+                val falloff = exp(-10f * d * d) * edge * edge * (3f - 2f * edge)
                 for (j in -1..1) {
                     val value = if (j == 0) (255f * gain * falloff).toInt() else 0
                     vertices += Vertex(x, y + j * dy, z + j * dz, color(value * 0x010101, 1f))

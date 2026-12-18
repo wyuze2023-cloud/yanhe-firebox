@@ -29,7 +29,7 @@ internal fun coverBlooms(program: FireworkProgram): List<CoverBloom> {
         if (finale.size >= 2) {
             val center = shot.position == LaunchPosition.Center
             val lift = shot.burstY - SalvoFormation.Flat.y(shot.position, 1f)
-            return@mapIndexed CoverBloom(shot, .741f + shot.burstX * .42f,
+            return@mapIndexed CoverBloom(shot, .741f + shot.burstX / MainLaneSpacing * .118f,
                 (if (finale.size == 2) .44f else .46f) - lift * .65f,
                 if (center) .87f else if (finale.size == 2) .76f else .55f, .19f + shot.delaySeconds)
         }
@@ -85,7 +85,7 @@ internal fun ShowCover(program: FireworkProgram) {
     LaunchedEffect(program) {
         val start = withFrameNanos { it }
         // Settle into a still poster. Don't leave a loop running behind the volume.
-        while (time < 1.80f) withFrameNanos { time = (it - start) * 1e-9f }
+        while (time < 1.80f) withFrameNanos { time = (it - start) * 1e-9f * StageEntrance.PreviewRate }
     }
     Canvas(Modifier.fillMaxSize().clip(RoundedCornerShape(24.dp))) {
         drawRect(sky)

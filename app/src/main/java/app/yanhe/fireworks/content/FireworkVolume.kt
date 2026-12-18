@@ -125,7 +125,8 @@ internal fun FireworkVolume(
         )
         else -> stringResource(R.string.firework_experiments)
     }
-    FireworkScene(launch + replay.intValue, previewShot, mode, playback, paused, caseVisible, status, guide)
+    val changed = mode == VolumeMode.Program && playback.run?.shots?.let { it != program.shots } == true
+    FireworkScene(launch + replay.intValue, previewShot, mode, playback, paused, caseVisible, status, guide, changed)
     Toolbar {
         Column(
             modifier = Modifier.padding(horizontal = 18.dp, vertical = 14.dp),
@@ -151,7 +152,7 @@ internal fun FireworkVolume(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Button(enabled = canEnter, onClick = onEnter) {
-                    Text(if (mode == VolumeMode.Program && playback.run?.shots?.let { it != program.shots } == true)
+                    Text(if (changed)
                         "放映最新节目" else "沉浸放映")
                 }
                 if (!previewWhole) Button(enabled = !paused, onClick = {
@@ -162,7 +163,6 @@ internal fun FireworkVolume(
                 }
                 ToggleButton(size = ButtonDefaults.Regular, checked = caseVisible, enabled = !paused, onCheckedChange = {
                     caseVisible = it
-                    guide.finish(GuideStop.Case)
                 }) {
                     Text(stringResource(R.string.volume_case))
                 }
@@ -218,6 +218,7 @@ private fun FireworkScene(
     caseVisible: Boolean,
     status: String,
     guide: SpatialGuide,
+    changed: Boolean,
 ) {
     val guiding = !paused && guide.wants(GuideStop.Case)
     val scene = remember { VolumeScene() }
@@ -352,9 +353,10 @@ private fun FireworkScene(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         Column(Modifier.width(340.dp)) {
-                            Text("亚克力盒  ·  侧身看看烟花的纵深", color = Color(0xFFFFE5AB),
+                            val tip = GuideTips.caseTip(caseVisible, playback.phase, changed)
+                            Text(tip.title, color = Color(0xFFFFE5AB),
                                 style = PicoTheme.typography.titleSmall)
-                            Text("下方「亚克力盒」可隐藏外壳。\n点「沉浸放映」进入夜空。",
+                            Text(tip.detail,
                                 style = PicoTheme.typography.bodyMedium, color = Color.White)
                         }
                         Button(size = ButtonDefaults.Small, onClick = { guide.finish(GuideStop.Case) }) { Text("收起提示") }

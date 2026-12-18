@@ -18,7 +18,7 @@ internal data class SpatialShow(
     private fun applyDawnPalette(shots: List<ProgramShot>): List<ProgramShot> {
         // Keep explicit colors and named recipes intact. Recolor ordinary motifs only.
         if (!Regex("日出|黎明|破晓|太阳升起|晨光").containsMatchIn(prompt) ||
-            Regex("金|蓝|冷色|暖色|不要|别用|不用|全程|纯色").containsMatchIn(prompt)) return shots
+            Regex("金|蓝|红|绿|黄|橙|紫|白|冷色|暖色|不要|别用|不用|全程|纯色").containsMatchIn(prompt)) return shots
         val pivot = opening?.size?.takeIf { it < shots.size } ?: (shots.size + 1) / 2
         return shots.mapIndexed { i, shot ->
             val color = if (i < pivot) ShotPalette.Blue else ShotPalette.Gold
@@ -74,7 +74,7 @@ internal data class SpatialShow(
 
     companion object {
         private val movement = Regex(
-            """(开场|开头|开始|先|前|最后|结尾|收尾|压轴|末尾)?(?:用|来|放)?(?:([两二三23])(?:发|朵))?(?:的)?(金|蓝)?色?(?:烟花)?(?:一起|同时)?(从左到右|从右到左|自左向右|自右向左|向左追逐|向右追逐|扇形|中高两低|平排|齐射|同时发射|同时放|同时压轴|一起放|同时绽放|同时点燃)(?:依次|逐个|依次点燃|依次绽放|依次放|展开|追逐|齐射|发射|绽放|放|点燃)*(?:压轴|收尾|开场)?"""
+            """(开场|开头|开始|先|前|最后|结尾|收尾|压轴|末尾)?(?:用|来|放)?(?:([两二三23])(?:发|朵))?(?:的)?(铜蓝|金|蓝|红|绿|黄|橙|紫|白)?色?(?:烟花)?(?:一起|同时)?(从左到右|从右到左|自左向右|自右向左|向左追逐|向右追逐|扇形|中高两低|平排|齐射|同时发射|同时放|同时压轴|一起放|同时绽放|同时点燃)(?:依次|逐个|依次点燃|依次绽放|依次放|展开|追逐|齐射|发射|绽放|放|点燃)*(?:压轴|收尾|开场)?"""
         )
         private val total = Regex("""(?<![第前后每])([0-9]+|[零一二两三四五六七八九十]+)(?:发|朵|连发|个烟花|个)""")
 
@@ -84,7 +84,10 @@ internal data class SpatialShow(
                 "这里只编排整场节目"
             }
             val compact = text.replace(Regex("""\s+"""), "")
-            require(!Regex("""(?:最后|前|开头|开场|末尾)?[四五六七八九十4-9]发(?:金色|蓝色)?(?:烟花)?(?:齐射|同时放|同时发射)""").containsMatchIn(compact)) {
+                .replace("锶红", "红").replace("钡绿", "绿").replace("钠黄", "黄")
+                .replace("钙橙", "橙").replace("银白", "白").replace("紫罗兰", "紫")
+                .replace("冰蓝", "蓝").replace("暖金", "金")
+            require(!Regex("""(?:最后|前|开头|开场|末尾)?[四五六七八九十4-9]发(?:(?:铜蓝|金|蓝|红|绿|黄|橙|紫|白)色?)?(?:烟花)?(?:齐射|同时放|同时发射)""").containsMatchIn(compact)) {
                 "同一轮最多三发，请分成两轮"
             }
             val matches = movement.findAll(compact).toList()
@@ -104,11 +107,7 @@ internal data class SpatialShow(
                     "中高两低" -> SalvoFormation.Crown
                     else -> SalvoFormation.Flat
                 }
-                val color = when (tint) {
-                    "金" -> ShotPalette.Gold
-                    "蓝" -> ShotPalette.Blue
-                    else -> null
-                }
+                val color = ShotPalette.entries.firstOrNull { it.token == tint }
                 val group = Group(mode,color,if (amount in listOf("两","二","2")) 2 else 3)
                 val first = where in listOf("开头","开始","先","前","开场") || m.value.endsWith("开场") ||
                     (where.isEmpty() && mode.chase && !m.value.endsWith("压轴") && !m.value.endsWith("收尾"))

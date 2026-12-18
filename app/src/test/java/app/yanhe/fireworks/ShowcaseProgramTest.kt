@@ -19,7 +19,8 @@ class ShowcaseProgramTest {
         assertEquals(program.shots.size, program.shots.map { it.id }.distinct().size)
         assertTrue(program.shots.map { it.shape }.distinct().size >= 3)
         assertTrue(program.shots.all { it.shape in BurstShape.entries })
-        assertEquals(ShotPalette.entries.toSet(), program.shots.map { it.palette }.toSet())
+        assertEquals(setOf(ShotPalette.Gold, ShotPalette.Copper, ShotPalette.Strontium,
+            ShotPalette.Barium, ShotPalette.Violet, ShotPalette.Sodium), program.shots.map { it.palette }.toSet())
         assertEquals(LaunchPosition.entries.toSet(), program.shots.map { it.position }.toSet())
         program.shots.forEachIndexed { index, shot -> assertTrue(program.canSchedule(index, shot.seconds)) }
         assertEquals(30, program.durationSeconds)
@@ -35,19 +36,19 @@ class ShowcaseProgramTest {
     fun previewSnapshotKeepsTheSelectedShapeAndPalette() {
         val state = FireworkPreviewState()
         for (shape in BurstShape.entries) {
-            for (warm in listOf(true, false)) {
+            for (palette in ShotPalette.entries) {
                 state.shape = shape
-                state.warm = warm
+                state.palette = palette
                 val shot = state.snapshot()
                 assertEquals(shape, shot.shape)
-                assertEquals(if (warm) ShotPalette.Gold else ShotPalette.Blue, shot.palette)
+                assertEquals(palette, shot.palette)
                 assertEquals(LaunchPosition.Center, shot.position)
             }
         }
         val previous = state.snapshot()
         state.shape = BurstShape.Sphere
-        state.warm = true
+        state.palette = ShotPalette.Gold
         assertEquals(BurstShape.entries.last(), previous.shape)
-        assertEquals(ShotPalette.Blue, previous.palette)
+        assertEquals(ShotPalette.Silver, previous.palette)
     }
 }

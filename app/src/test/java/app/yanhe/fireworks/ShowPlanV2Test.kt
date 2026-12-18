@@ -29,7 +29,7 @@ class ShowPlanV2Test {
         val plan = "3|舒缓|星河|金雨|蓝心"
         for (text in listOf("把第二发换成蓝心","四个烟花","六连发","八朵","删除节目","三发改成五发"))
             assertThrows(IllegalArgumentException::class.java) { ShowDirector.arrangeV2(text,plan) }
-        for (bad in listOf(plan+"|蓝环", "3|舒缓|金环|蓝环|潮汐","3|舒缓|星河|金雨|白心",
+        for (bad in listOf(plan+"|蓝环", "3|舒缓|金环|蓝环|潮汐","3|舒缓|星河|金雨|黑心",
             "3|飞快|星河|金雨|蓝心","3|渐快|金雨|蓝心","", "舒缓|星河|金雨|蓝心"))
             assertThrows(IllegalArgumentException::class.java) { ShowDirector.arrangeV2("三发",bad) }
     }
@@ -45,7 +45,7 @@ class ShowPlanV2Test {
                 FireworkPattern.PrismOrbit -> "棱镜"
             }
         }
-        val color = if (shot.palette == ShotPalette.Blue) "蓝" else "金"
+        val color = shot.palette.token
         return color + when (shot.shape) {
             BurstShape.Sphere -> "球"
             BurstShape.Ring -> "环"

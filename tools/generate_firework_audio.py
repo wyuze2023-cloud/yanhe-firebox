@@ -636,6 +636,66 @@ def salvo():
     return master(out, .61)
 
 
+GROUND = {
+    "fountain": (2, constant("FireworkSoundProfile.kt", "FountainSeconds"), .018),
+    "candle": (3, constant("FireworkSoundProfile.kt", "CandleSeconds"), .029),
+    "lance": (2, constant("FireworkSoundProfile.kt", "LanceSeconds"), .024),
+}
+
+
+def ground_sound(kind, take):
+    """Two independent nozzles, one dry point source each. The stage supplies the room."""
+    count, seconds, rms = GROUND[kind]
+    assert 0 <= take < count
+    rng = np.random.default_rng(BASE_SEED + 5100 + 10 * list(GROUND).index(kind) + take)
+    t = np.arange(round(seconds * SAMPLE_RATE)) / SAMPLE_RATE
+    n = len(t)
+    pitch = 2 ** ((take - (count - 1) / 2) * .85 / 12)
+
+    def sweep(start, end, decay):
+        phase = end * t + (start - end) * decay * (1 - np.exp(-t / decay))
+        return np.sin(2 * np.pi * pitch * phase)
+
+    def grains(x, total, until, amount):
+        for _ in range(total):
+            onset = rng.uniform(.01, until)
+            fragment = grain(rng, rng.uniform(.007, .033), rng.uniform(1600, 3800))
+            mix_at(x, fragment, onset, amount * rng.uniform(.25, 1) ** 2)
+
+    if kind == "fountain":
+        # Loose golden grains in small clusters over the uneven burn of the jet.
+        flow = np.interp(t, np.linspace(0, seconds, 33), rng.uniform(.48, 1.1, 33))
+        x = (.18 * noise(rng, n, 260, 1250) + .09 * noise(rng, n, 1300, 4800)) * flow
+        x *= (1 - np.exp(-t / .032)) * np.clip((1.15 - t) / .24, 0, 1)
+        x += .38 * noise(rng, n, 130, 640) * np.exp(-t / .043)
+        grains(x, 148, 1.25, 1.18)
+        for center in (.16, .43, .73, .97):
+            for _ in range(5):
+                mix_at(x, shell_fragment(rng, rng.uniform(.014, .037)), center + rng.uniform(-.055, .055), .82)
+    elif kind == "candle":
+        # Short hollow tube puff followed by a rising trail. Each beat is triggered in Kotlin.
+        x = .58 * sweep(365, 142, .023) * np.exp(-t / .029)
+        x += .43 * noise(rng, n, 145, 960) * np.exp(-t / .035)
+        x += .20 * noise(rng, n, 1250, 4700) * np.exp(-t / .012)
+        wake = (1 - np.exp(-t / .036)) * np.exp(-t / .087)
+        x += (.14 * noise(rng, n, 610, 2400) + .062 * sweep(730, 1320, .11)) * wake
+        grains(x, 12, .19, .21)
+    else:
+        # A compact, pressurised column. The broad body blooms after the shell transient.
+        pressure = (1 - np.exp(-t / .058)) * np.clip((.68 - t) / .21, 0, 1)
+        turbulence = np.interp(t, np.linspace(0, seconds, 19), rng.uniform(.66, 1.12, 19))
+        x = .32 * noise(rng, n, 133, 470) + .23 * noise(rng, n, 530, 1800)
+        x += .11 * noise(rng, n, 1800, 3800) + .13 * sweep(250, 410, .15)
+        x *= pressure * turbulence
+        grains(x, 38, .615, .44)
+    # A single early, filtered return avoids a long noise floor between rounds.
+    reflected = signal.sosfilt(signal.butter(2, 1900, fs=SAMPLE_RATE, output="sos"), x)
+    mix_at(x, reflected, .044 + .009 * take, .14)
+    x = signal.sosfilt(signal.butter(2, 98, "highpass", fs=SAMPLE_RATE, output="sos"), x)
+    x *= np.clip(t / .003, 0, 1) * np.clip((seconds - .008 - t) / .041, 0, 1)
+    return x * (rms / np.sqrt(np.mean(x*x)))
+
+
 def write_wav(path, samples):
     path.parent.mkdir(parents=True, exist_ok=True)
     pcm = np.round(np.clip(samples, -1, 1) * 32767).astype("<i2")
@@ -791,13 +851,16 @@ def main():
     for filename, profile in LOOPS.items():
         assets[filename] = read_wav(args.output_dir / filename) if args.program_only else loop_sound(*profile)
     assets["handheld_salvo.wav"] = read_wav(args.output_dir / "handheld_salvo.wav") if args.program_only else salvo()
+    for kind, (count, _, _) in GROUND.items():
+        for take in range(count):
+            assets[f"ground-{kind}-{take+1}.wav"] = ground_sound(kind, take)
     report = []
     for filename, samples in assets.items():
         path = args.output_dir / filename
         if not (args.program_only and filename.startswith("handheld")):
             write_wav(path, samples)
         report.append(metrics(path, read_wav(path), filename in LOOPS))
-    manifest = {"generator": "Original synthesis, revision 13. Retimed ascent and secondary bursts, with R12 mix levels and unchanged handheld clips.", "sample_rate": SAMPLE_RATE,
+    manifest = {"generator": "Original synthesis, revision 14. Paired ground effects with unchanged R13 main and handheld clips.", "sample_rate": SAMPLE_RATE,
                 "channels": 1, "seed": BASE_SEED, "event_seconds_after_burst": {
                     "double_peony": [PEONY], "crossette": [CROSS + i * CROSS_STEP for i in range(4)],
                     "crackling": [CRACKLE + i * CRACKLE_STEP for i in range(5)]},

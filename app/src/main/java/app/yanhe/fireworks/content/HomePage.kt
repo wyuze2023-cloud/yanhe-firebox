@@ -54,13 +54,13 @@ internal data class Shot(val color: Color, val sparks: List<Spark>)
 
 internal class FireworkPreviewState {
     var shape by mutableStateOf(BurstShape.Sphere)
-    var warm by mutableStateOf(true)
+    var palette by mutableStateOf(ShotPalette.Gold)
 
     fun snapshot() = ProgramShot(
         id = 0,
         seconds = 0,
         shape = shape,
-        palette = if (warm) ShotPalette.Gold else ShotPalette.Blue,
+        palette = palette,
         position = LaunchPosition.Center,
         seed = 238,
     )
@@ -85,11 +85,10 @@ internal fun HomePage(
     }
     val selected = program.volumePreviewShot(preview.snapshot())
     val shape = selected.shape
-    val warm = selected.palette == ShotPalette.Gold
     var shot by remember { mutableStateOf<Shot?>(null) }
 
     val launchColor = selected.recipe?.let { Color(0xff000000.toInt() or it.primaryColor) }
-        ?: colorResource(if (warm) R.color.firework_gold else R.color.firework_blue)
+        ?: Color(0xff000000.toInt() or selected.palette.spark)
     // Moving a cue or changing its time should not restart the preview.
     LaunchedEffect(selected.id, shape, launchColor, selected.seed, selected.recipe) {
         shot = Shot(launchColor, shape.sparks(selected.seed))
@@ -147,9 +146,9 @@ internal fun HomePage(
                 }
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Button(onClick = {
-                        if (program.editorOpen) program.togglePalette() else preview.warm = !warm
+                        if (program.editorOpen) program.togglePalette() else preview.palette = preview.palette.next()
                     }) {
-                        Text(stringResource(if (warm) R.string.color_gold else R.string.color_blue))
+                        Text("配色 · " + stringResource(selected.palette.title))
                     }
                     Button(onClick = { shot = Shot(launchColor, shape.sparks(Random.nextInt())) }) {
                         Text(stringResource(R.string.launch_firework))
@@ -222,7 +221,7 @@ private fun ProgramEditor(state: FireworkProgramState, canOpen: Boolean, onPlay:
 
 private fun FireworkProgramState.togglePalette() {
     edit { shot ->
-        val palette = if (shot.palette == ShotPalette.Gold) ShotPalette.Blue else ShotPalette.Gold
+        val palette = shot.palette.next()
         shot.copy(
             palette = palette,
             recipe = shot.recipe?.copy(
@@ -326,7 +325,7 @@ internal fun FireworkPreview(shot: Shot?, modifier: Modifier) {
         if (shot == null) return@LaunchedEffect
         val start = withFrameNanos { it }
         while (elapsed < FlightSeconds + .78f) {
-            withFrameNanos { elapsed = (it - start) / 1_000_000_000f }
+            withFrameNanos { elapsed = (it - start) * 1e-9f * StageEntrance.PreviewRate }
         }
     }
     val centerX = .5f

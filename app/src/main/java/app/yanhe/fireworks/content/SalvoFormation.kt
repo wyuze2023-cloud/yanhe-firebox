@@ -20,7 +20,7 @@ internal enum class SalvoFormation(val label: String, val direction: Int = 0) {
         return lane.x * (1f + outward * t * (2f - t))
     }
 
-    fun y(lane: LaunchPosition, progress: Float): Float {
+    fun y(lane: LaunchPosition, progress: Float, extraRise: Float = 0f): Float {
         val t = progress.coerceIn(0f, 1f)
         val lift = when (this) {
             Flat -> 0f
@@ -28,7 +28,7 @@ internal enum class SalvoFormation(val label: String, val direction: Int = 0) {
             Crown -> if (lane == LaunchPosition.Center) .060f else -.078f
             else -> .085f * direction * (lane.ordinal - 1)
         }
-        return FireworkTiming.launchHeight(-.15f, t) + lift * t * (2f - t)
+        return FireworkTiming.launchHeight(-.15f, t) + (lift + extraRise) * t * (2f - t)
     }
 
     fun radiusScale(lane: LaunchPosition) = when {

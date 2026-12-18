@@ -37,7 +37,6 @@ internal fun ProgramTimeline(state: FireworkProgramState) {
     val round = map.roundOf(selected)
     val section = round / 6
     val gold = colorResource(R.color.firework_gold)
-    val blue = colorResource(R.color.firework_blue)
     val ink = colorResource(R.color.firework_night)
     val paper = colorResource(R.color.firework_ember)
     val colors = ToggleButtonDefaults.toggleButtonColors(
@@ -59,7 +58,7 @@ internal fun ProgramTimeline(state: FireworkProgramState) {
             Button(enabled = state.canRedo, onClick = state::redo) { Text("重做") }
         }
         val cursor = key(state.library.activeId) {
-            animateFloatAsState(shot.launchTime / program.durationSeconds, tween(145), label = "shot time")
+            animateFloatAsState(shot.launchTime / program.durationSeconds, tween(StageEntrance.CursorMs), label = "shot time")
         }
         val description = "左中右三轨，选中第 ${selected + 1} 发，${stringResource(shot.position.title)}"
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -80,7 +79,7 @@ internal fun ProgramTimeline(state: FireworkProgramState) {
                 program.shots.forEachIndexed { i, item ->
                     val center = Offset(size.width * item.launchTime / program.durationSeconds, y(item.position.ordinal))
                     val tint = item.recipe?.let { Color(0xff000000.toInt() or it.primaryColor) }
-                        ?: if (item.palette == ShotPalette.Gold) gold else blue
+                        ?: Color(0xff000000.toInt() or item.palette.spark)
                     if (i == selected) {
                         drawCircle(Color.White, 8.dp.toPx(), center)
                         drawCircle(ink, 6.5.dp.toPx(), center)

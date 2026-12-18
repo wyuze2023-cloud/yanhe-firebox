@@ -12,7 +12,7 @@ internal object ShowDirector {
         buildMap {
             for ((name, shape) in basic.zip(BurstShape.entries)) {
                 for (palette in ShotPalette.entries) {
-                    val prefix = if (palette == ShotPalette.Blue) "蓝" else "金"
+                    val prefix = palette.token
                     put(prefix + name, ProgramShot(1, 1, shape, palette, LaunchPosition.Center, 0))
                 }
             }
@@ -48,18 +48,18 @@ internal object ShowDirector {
             }
         }
         wave(1, "星河")
-        wave(7, "蓝柳", "蓝柳")
-        wave(13, "蓝土星")
-        wave(19, "蓝菊", "蓝牡丹")
+        wave(7, "铜蓝柳", "铜蓝柳")
+        wave(13, "紫土星")
+        wave(19, "绿菊", "铜蓝牡丹")
         wave(25, "潮汐")
         wave(31, "蓝环", "双螺旋", "蓝环")
         wave(37, "蓝分裂", "金分裂")
         wave(43, "棱镜")
-        wave(49, "蓝环", "金心", "蓝环")
-        wave(54, "金棕榈", "金菊")
+        wave(49, "蓝环", "红心", "蓝环")
+        wave(54, "橙棕榈", "黄菊")
         wave(59, "皇冠")
-        wave(63, "金牡丹", "金牡丹")
-        wave(68, "蓝千轮", "金球", "蓝千轮")
+        wave(63, "红牡丹", "红牡丹")
+        wave(68, "绿千轮", "白球", "绿千轮")
         wave(72, "金柳", "金柳")
         wave(76, "金分裂", "金千轮", "金分裂")
         wave(80, "金雨", "皇冠", "金雨")
@@ -99,7 +99,7 @@ internal object ShowDirector {
                 Regex("开头|开场|第一发|首发|先用").containsMatchIn(clause) -> 0
                 else -> continue
             }
-            val name = catalog.keys.firstOrNull { it in clause.replace("色","") } ?: continue
+            val name = catalog.keys.filter { it in clause.replace("色","") }.maxByOrNull { it.length } ?: continue
             names[i] = name
             pinned += i
         }
@@ -108,7 +108,7 @@ internal object ShowDirector {
         val fill = if (cold) listOf("潮汐","蓝环","星河","双螺旋","蓝土星","蓝柳")
             else listOf("金环","金牡丹","棱镜","皇冠","金千轮","金雨")
         // Reserve requested cues, then retain the model's distinct choices in order.
-        fun motif(name: String) = if (catalog.getValue(name).recipe == null) name.drop(1) else name
+        fun motif(name: String) = if (catalog.getValue(name).recipe == null) catalog.getValue(name).shape.name else name
         val reserved = pinned.map { motif(names[it]) }.toSet()
         val choices = (parts.drop(1) + fill).distinctBy(::motif)
             .filterNot { motif(it) in reserved }.iterator()
@@ -142,7 +142,7 @@ internal object ShowDirector {
         val tempo = fields[1]
         val names = listOf(fields[2]) + fields.drop(4) + fields[3]
         require(tempo in tempos && names.all { it in catalog }) { "节目包含未知节奏或造型" }
-        require(names.distinctBy { if (catalog.getValue(it).recipe == null) it.drop(1) else it }.size == n) {
+        require(names.distinctBy { if (catalog.getValue(it).recipe == null) catalog.getValue(it).shape.name else it }.size == n) {
             "节目造型重复，请重新编排"
         }
         return compilePlan(tempo, names)

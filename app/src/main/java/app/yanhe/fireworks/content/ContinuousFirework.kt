@@ -18,6 +18,7 @@ import com.pico.spatial.core.ecs.resource.RawMeshBufferWriter
 import com.pico.spatial.core.math.Vector3
 import java.nio.ByteBuffer
 import kotlin.math.PI
+import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.ln
 import kotlin.math.sin
@@ -155,7 +156,7 @@ internal class AnimatedFireworkMesh(
             pointCount,
             BoundingBox(
                 center = Vector3(0f, 0.02f, 0f),
-                halfExtent = if (shot == null) Vector3(0.50f, 0.62f, 0.48f) else Vector3(1.32f, 1.46f, 1f),
+                halfExtent = if (shot == null) Vector3(0.50f, 0.62f, 0.48f) else Vector3(1.32f, 1.77f, 1f),
             ),
             writer = writer,
             drawOrderGroup = drawOrderGroup,
@@ -166,10 +167,7 @@ internal class AnimatedFireworkMesh(
         mesh.entity.enabled = visible
     }
 
-    fun setSize(scale: Float, bloom: Float) {
-        geometry.bloomScale = bloom
-        geometry.pointSizeScale = scale.coerceIn(0.20f, 1f)
-    }
+    fun setLayout(layout: ShowLayout) = geometry.setLayout(layout)
 
     fun update(elapsed: Float, callerTid: Int): MeshWrite {
         seconds = elapsed
@@ -185,7 +183,33 @@ internal class AnimatedFireworkMesh(
 internal class FireworkFrame(private val pointCount: Int, private val shot: ProgramShot?, reflected: Boolean = false) {
     private val side = if (reflected) -1f else 1f
     var pointSizeScale = 1f
-    var bloomScale = 1f
+    private var bloomScale = 1f
+    private var extraRise = 0f
+    private var sinPitch = 0f
+    private var cosPitch = 1f
+    private var sinYaw = 0f
+    private var cosYaw = 1f
+
+    fun setLayout(layout: ShowLayout) {
+        pointSizeScale = layout.pointScale.coerceIn(.20f, 1f)
+        bloomScale = layout.bloomScale
+        extraRise = layout.extraRise
+        if (shot == null || shot.recipe != null ||
+            (shot.shape != BurstShape.Heart && shot.shape != BurstShape.Ring)) return
+        // Aim the whole shell at the nominal seat, never at a moving head. Inverse
+        // mirror the bearing because paired shots are reflected after rotation.
+        val dx = (layout.origin.x + shot.burstX * layout.fieldScale) * side
+        val dy = layout.origin.y + (shot.burstY + extraRise) * layout.fieldScale - ShowEyeHeight
+        val distance = -layout.origin.z
+        val weight = layout.facingWeight
+        val pitch = atan2(dy, sqrt(dx * dx + distance * distance)) * weight
+        val yaw = atan2(-dx, distance) * weight
+        sinPitch = sin(pitch)
+        cosPitch = cos(pitch)
+        sinYaw = sin(yaw)
+        cosYaw = cos(yaw)
+    }
+
     private val rayCount = (pointCount - 64) / 3
     private val flashKeys = IntArray(rayCount) { SparkFlash.key(shot?.seed ?: 238, it) }
     private val raysX = FloatArray(rayCount)
@@ -221,7 +245,7 @@ internal class FireworkFrame(private val pointCount: Int, private val shot: Prog
             val layeredShape = shape == BurstShape.Ring || shape == BurstShape.Heart ||
                 shape == BurstShape.Chrysanthemum
             val innerStar = when (shape) {
-                BurstShape.Ring -> ray % 4 == 0
+                BurstShape.Ring -> ray % 7 == 0
                 BurstShape.Heart -> heartSample % 9 == 0
                 BurstShape.Chrysanthemum -> ray % 5 == 0
                 else -> false
@@ -245,15 +269,19 @@ internal class FireworkFrame(private val pointCount: Int, private val shot: Prog
                 raysX[ray] = horizontal * cos(angle).toFloat() * speed
                 raysY[ray] = height * speed
                 raysZ[ray] = horizontal * sin(angle).toFloat() * speed
-                trajectoryScales[ray] = if (shape == BurstShape.Chrysanthemum) 0.48f else 0.44f
+                trajectoryScales[ray] = when (shape) {
+                    BurstShape.Chrysanthemum -> .48f
+                    BurstShape.Ring -> .24f
+                    else -> .44f
+                }
             } else when (shape) {
                 BurstShape.Ring -> {
                     // A toroidal shell keeps the ring readable while wrapping stars around depth.
                     val tubeAngle = ray * goldenAngle * 1.73f
-                    val majorRadius = 0.84f + cos(tubeAngle).toFloat() * 0.10f
+                    val majorRadius = 0.92f + cos(tubeAngle).toFloat() * 0.068f
                     raysX[ray] = cos(angle).toFloat() * majorRadius
                     raysY[ray] = sin(angle).toFloat() * majorRadius
-                    raysZ[ray] = sin(tubeAngle).toFloat() * 0.24f + cos(angle).toFloat() * 0.07f
+                    raysZ[ray] = sin(tubeAngle).toFloat() * 0.15f + cos(angle).toFloat() * 0.14f
                 }
                 BurstShape.Heart -> {
                     val shell = ray % 3
@@ -265,21 +293,28 @@ internal class FireworkFrame(private val pointCount: Int, private val shot: Prog
                     raysX[ray] = (shellSine * shellSine * shellSine * outline).toFloat()
                     raysY[ray] = ((13 * cos(shellAngle) - 5 * cos(2 * shellAngle) -
                         2 * cos(3 * shellAngle) - cos(4 * shellAngle) + 2) * outline / 16).toFloat()
-                    // Aligned angular samples keep all three separated shells on one readable contour.
-                    raysZ[ray] = (depthLayer * 0.22f + 0.075f * sin(shellAngle * 2.0).toFloat() +
-                        raysX[ray] * 0.12f)
+                    // Symmetric depth, tapering at the cleft and the tip so the layers meet.
+                    raysZ[ray] = depthLayer * (.045f + .125f * (shellSine * shellSine).toFloat())
                 }
                 BurstShape.Chrysanthemum -> {
-                    val shellSpeed = 0.78f + ((ray * 29 % 47) / 46f) * 0.36f
+                    // 29/47 nearly cancels the golden-angle step. That locked short
+                    // rays to one sector, leaving a straight notch in the outer shell.
+                    val shellSpeed = .78f + random.nextFloat() * .36f
                     raysX[ray] = horizontal * cos(angle).toFloat() * shellSpeed
                     raysY[ray] = height * shellSpeed
                     raysZ[ray] = horizontal * sin(angle).toFloat() * shellSpeed
                 }
                 BurstShape.Willow -> {
-                    val canopySpeed = 0.72f + ((ray * 19 % 41) / 40f) * 0.38f
-                    raysX[ray] = horizontal * cos(angle).toFloat() * canopySpeed
-                    raysY[ray] = (height * 0.72f + 0.32f) * canopySpeed
-                    raysZ[ray] = horizontal * sin(angle).toFloat() * canopySpeed
+                    // Bundles of descending branches, with each bundle sharing a
+                    // bearing and shedding slower, lower sparks along its length.
+                    val branch = ray % 71
+                    val bearing = branch * goldenAngle + phase + (random.nextFloat() - .5f) * .047f
+                    val heightBand = (branch * 29 % 71) / 70f
+                    val canopySpeed = .70f + random.nextFloat() * .36f
+                    val span = (.98f - .45f * heightBand * heightBand) * canopySpeed
+                    raysX[ray] = cos(bearing).toFloat() * span
+                    raysY[ray] = (.02f + heightBand * .84f) * canopySpeed
+                    raysZ[ray] = sin(bearing).toFloat() * span
                 }
                 BurstShape.Palm -> {
                     val arm = ray % 7
@@ -387,8 +422,12 @@ internal class FireworkFrame(private val pointCount: Int, private val shot: Prog
                 }
             }
             val heroRay = ray % 7 == 0
-            val palmBoost = if (shape == BurstShape.Palm) 1.28f else 1f
-            sizes[ray] = ((if (heroRay) 0.0072f else 0.0046f) + random.nextFloat() * 0.0028f) * palmBoost
+            val sizeBoost = when (shape) {
+                BurstShape.Palm -> 1.28f
+                BurstShape.Ring -> if (innerStar) 1f else 1.19f
+                else -> 1f
+            }
+            sizes[ray] = ((if (heroRay) 0.0072f else 0.0046f) + random.nextFloat() * 0.0028f) * sizeBoost
             stageDelays[ray] *= FireworkTiming.MotionRate
             brightness[ray] = 0.75f + random.nextFloat() * 0.25f
             // Burst age excludes ascent. All sparks reach zero before the mesh is hidden.
@@ -402,17 +441,6 @@ internal class FireworkFrame(private val pointCount: Int, private val shot: Prog
         }
     }
 
-    // Round off only the outermost flight paths. The closest sparks of a
-    // large side shell otherwise pass outside the forward view during a salvo.
-    private fun edgeScale(dx: Float, dz: Float, centre: Float): Float {
-        if (bloomScale <= 1f) return 1f
-        val edge = kotlin.math.abs(centre + dx) + dz * 1.1f
-        if (edge <= .76f) return 1f
-        val excess = edge - .76f
-        val reduction = excess * excess / (.135f + excess)
-        return 1f - reduction / (edge - kotlin.math.abs(centre)) * ((bloomScale - 1f) / .32f).coerceIn(0f, 1f)
-    }
-
     fun writeFrame(buffer: ByteBuffer, seconds: Float) {
         val cool = shot == null && seconds >= CycleSeconds
         val time = if (cool) seconds - CycleSeconds else seconds
@@ -420,7 +448,7 @@ internal class FireworkFrame(private val pointCount: Int, private val shot: Prog
         val launch = (time / LaunchSeconds).coerceAtMost(1f)
         val age = (time - LaunchSeconds).coerceAtLeast(0f) * FireworkTiming.MotionRate
         val x = shot?.let { it.formation.x(it.position, launch) } ?: if (cool) 0.068f else -0.068f
-        val y = shot?.let { it.formation.y(it.position, launch) } ?: FireworkTiming.launchHeight(-0.30f, launch)
+        val y = shot?.let { it.formation.y(it.position, launch, extraRise) } ?: FireworkTiming.launchHeight(-0.30f, launch)
         val palette = shot?.palette ?: if (cool) ShotPalette.Blue else ShotPalette.Gold
         val recipe = shot?.recipe
         if (launching) {
@@ -433,7 +461,8 @@ internal class FireworkFrame(private val pointCount: Int, private val shot: Prog
         val isWillow = recipe?.pattern == FireworkPattern.WillowRain || shape == BurstShape.Willow
         val gravity = recipe?.gravity ?: when (shape) {
             BurstShape.Heart -> 0.008f
-            BurstShape.Willow -> 0.118f
+            BurstShape.Ring -> .022f
+            BurstShape.Willow -> .143f
             BurstShape.Palm -> 0.082f
             BurstShape.Chrysanthemum -> 0.048f
             else -> 0.061f
@@ -489,40 +518,38 @@ internal class FireworkFrame(private val pointCount: Int, private val shot: Prog
             val ignition = if (isDoubleStage) sparkEase(rayAge / .075f) else 1f
             val light = 255f * fade * brightness[ray] * shimmer * ignition
             val radius = sizes[ray] * (1f - progress * 0.42f) * pointSizeScale
-            val bodyColor = recipe?.colorAt(ray.toFloat() / rayCount, ray % 9 == 0) ?: when {
-                shape == BurstShape.Willow -> if (palette == ShotPalette.Gold) 0xFFBC48 else 0x8CE8FF
-                shape == BurstShape.Saturn && ray % 3 == 0 -> if (palette == ShotPalette.Gold) 0x5CE0FF else 0xFFD25A
-                shape == BurstShape.DoublePeony && delay > 0f -> if (palette == ShotPalette.Gold) 0xFF5AE0 else 0xFFE85A
-                shape == BurstShape.Heart && ray % 27 == 0 -> 0xFFE07A
-                else -> when (ray % 8) {
-                    0 -> 0xFF65D8
-                    1 -> 0xEFFF54
-                    2 -> if (palette == ShotPalette.Gold) 0xFF9A5A else 0x64CFFF
-                    else -> palette.spark
-                }
+            // Preserve the chosen hue through the readable part of the shell.
+            // Use a pale metal ring, a delayed inner crown and gold-tipped willow strands.
+            val body = recipe?.colorAt(ray.toFloat() / rayCount, ray % 9 == 0) ?: when {
+                shape == BurstShape.Saturn && ray % 3 == 0 -> blendSparkColor(palette.core, 0xFFF0C4, .54f)
+                isDoubleStage -> blendSparkColor(palette.core, 0xFFCE60, .38f)
+                isWillow && ray % 6 == 0 -> 0xFFD078
+                shape == BurstShape.Chrysanthemum && ray % 5 == 0 -> palette.core
+                ray % 11 == 0 -> palette.core
+                else -> palette.spark
             }
-            val baseColor = when {
-                recipe != null -> bodyColor
-                crackle > 0f -> blendSparkColor(bodyColor, 0xFFF4B8, crackle)
-                secondary > 0f -> blendSparkColor(bodyColor, if (palette == ShotPalette.Gold) 0xFFF4B8 else 0x8CEBFF, secondary)
-                else -> bodyColor
+            val color = if (recipe != null) body else when {
+                crackle > 0f -> blendSparkColor(body, 0xFFDA86, crackle)
+                secondary > 0f -> blendSparkColor(body, palette.core, secondary)
+                else -> body
             }
             val cooling = recipe?.secondaryColor ?: when {
-                shape == BurstShape.Willow -> if (palette == ShotPalette.Gold) 0xD86418 else 0x3A88E8
-                palette == ShotPalette.Gold -> 0xC8521A
-                else -> 0x8840C4
+                isWillow && ray % 6 == 0 -> 0xFF801D
+                crackle > 0f -> blendSparkColor(palette.cooling, 0xF78330, crackle)
+                else -> palette.cooling
             }
-            val emberDeep = if (palette == ShotPalette.Gold) 0x682210 else 0x481858
-            // 4-stage ramp: white-hot core -> saturated body -> cooling secondary -> deep ember.
             val rgb = meshRgb(when {
-                progress < 0.18f -> blendSparkColor(0xF8FAFF, baseColor, progress / 0.18f)
-                progress < 0.62f -> blendSparkColor(baseColor, cooling, (progress - 0.18f) / 0.44f)
-                else -> blendSparkColor(cooling, emberDeep, (progress - 0.62f) / 0.38f)
+                progress < .13f -> blendSparkColor(0xFFF4E8, color, sparkEase(progress / .13f))
+                progress < .48f -> color
+                progress < .82f -> blendSparkColor(color, cooling, sparkEase((progress - .48f) / .34f))
+                else -> blendSparkColor(cooling, 0x49180C, sparkEase((progress - .82f) / .18f))
             })
-            val core = blendSparkColor(rgb, 0xFFFFFF, (1f - progress) * 0.55f)
-            val rawX = raysX[ray]
-            val rawY = raysY[ray]
-            val rawZ = raysZ[ray]
+            val core = blendSparkColor(rgb, 0xFFFFFF, (1f - progress) * .32f)
+            // Rigid pitch then yaw preserves distances and applies equally to the head and its trail.
+            val pitchedZ = sinPitch * raysY[ray] + cosPitch * raysZ[ray]
+            val rawX = cosYaw * raysX[ray] + sinYaw * pitchedZ
+            val rawY = cosPitch * raysY[ray] - sinPitch * raysZ[ray]
+            val rawZ = cosYaw * pitchedZ - sinYaw * raysX[ray]
             val dirX = if (swirlAngle == 0f) rawX else rawX * cosSwirl - rawZ * sinSwirl
             val dirZ = if (swirlAngle == 0f) rawZ else rawX * sinSwirl + rawZ * cosSwirl
             val raySpread = if (isDoubleStage) {
@@ -544,10 +571,11 @@ internal class FireworkFrame(private val pointCount: Int, private val shot: Prog
             val breezeZ = breezeWeight * breezeScale * cos(age * 1.6f + ray * 0.17f)
             val dx = side * (dirX * raySpread + subX[ray] * subReach + breezeX)
             val dz = dirZ * raySpread + subZ[ray] * subReach + breezeZ
-            val edge = edgeScale(dx, dz, x)
-            val headX = x + dx * edge
-            val headY = y + rawY * raySpread - gravity * rayAge * rayAge + subY[ray] * subReach
-            val headZ = dz * edge
+            val headX = x + dx
+            val fall = if (shape == BurstShape.Willow && recipe == null)
+                gravity * (1.22f - .53f * rawY) else gravity
+            val headY = y + rawY * raySpread - fall * rayAge * rayAge + subY[ray] * subReach
+            val headZ = dz
             val glint = maxOf(secondary, when {
                 group >= 90 -> twinkle
                 else -> .54f * twinkle
@@ -555,9 +583,11 @@ internal class FireworkFrame(private val pointCount: Int, private val shot: Prog
             var previousX = headX
             var previousY = headY
             var previousZ = headZ
-            val isCrossette = shape != BurstShape.Crossette && ray % 11 == 0 && !isHeart && progress > 0.44f
+            val isCrossette = shape != BurstShape.Crossette && shape != BurstShape.Ring && ray % 11 == 0 && !isHeart && progress > 0.44f
             val trailStep = when {
-                isWillow -> 0.28f
+                isHeart -> .092f
+                shape == BurstShape.Ring -> .106f
+                isWillow -> .32f
                 shape == BurstShape.Chrysanthemum || shape == BurstShape.Palm -> 0.23f
                 else -> 0.16f
             }
@@ -580,12 +610,9 @@ internal class FireworkFrame(private val pointCount: Int, private val shot: Prog
                 val previousSin = if (swirlAngle == 0f) 0f else sin(previousAngle)
                 var tailX = x + side * ((rawX * previousCos - rawZ * previousSin) * trailSpread + subX[ray] * sampleSubReach +
                     sampleBreeze * breezeScale * sin(sampleAge * 1.9f + ray * 0.13f))
-                var tailY = y + rawY * trailSpread - gravity * sampleAge * sampleAge + subY[ray] * sampleSubReach
+                var tailY = y + rawY * trailSpread - fall * sampleAge * sampleAge + subY[ray] * sampleSubReach
                 var tailZ = (rawX * previousSin + rawZ * previousCos) * trailSpread + subZ[ray] * sampleSubReach +
                     sampleBreeze * breezeScale * cos(sampleAge * 1.6f + ray * 0.17f)
-                val tailEdge = edgeScale(tailX - x, tailZ, x)
-                tailX = x + (tailX - x) * tailEdge
-                tailZ *= tailEdge
                 if (section == 0) {
                     // Approximate 13 ms of travel, bounded to the distance already covered.
                     val exposure = .013f * FireworkTiming.MotionRate / (rayAge - sampleAge).coerceAtLeast(.013f)
@@ -640,7 +667,7 @@ internal class FireworkFrame(private val pointCount: Int, private val shot: Prog
         val cometColor = meshRgb(recipe?.accentColor ?: palette.core)
         val tailColor = meshRgb(recipe?.secondaryColor ?: palette.spark)
         // Keep the luminous wake on the same sloping path as the comet.
-        val slope = if (shot == null) 0f else (shot.burstX - shot.position.x) / (shot.burstY + .15f)
+        val slope = if (shot == null) 0f else (shot.burstX - shot.position.x) / (shot.burstY + extraRise + .15f)
         val spiral = launch * 14f
         val headWobbleX = side * cos(spiral) * 0.008f * (1f - launch * 0.5f)
         val headWobbleZ = sin(spiral) * 0.008f * (1f - launch * 0.5f)
@@ -667,8 +694,10 @@ internal class FireworkFrame(private val pointCount: Int, private val shot: Prog
             val headX = x - slope * lag + side * (cos(shedAngle) * sway + raysX[ray] * 0.005f)
             val headY = y - lag
             val headZ = sin(shedAngle) * sway + raysZ[ray] * 0.005f
-            val light = if (ray % 2 == 0) (205f * (1f - shed * 0.72f) * alpha) else 0f
-            writeGlowPoint(buffer, point, headX, headY, headZ, sizes[ray] * 0.9f * pointSizeScale, cometColor, light.toInt())
+            // A slim coloured wake behind one hot comet. Stacking hundreds of
+            // coincident additive points here washed every launch to white.
+            val light = if (ray % 9 == 0) 161f * (1f - shed * .79f) * alpha else 0f
+            writeGlowPoint(buffer, point, headX, headY, headZ, sizes[ray] * 0.76f * pointSizeScale, tailColor, light.toInt())
             writeGlowStreak(
                 buffer, point + 1, headX, headY, headZ,
                 headX - slope * .022f * launch, headY - 0.022f * launch, headZ, sizes[ray] * 0.65f * pointSizeScale,

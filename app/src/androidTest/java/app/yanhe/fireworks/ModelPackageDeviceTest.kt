@@ -9,18 +9,16 @@ import org.junit.Assume.assumeTrue
 import org.junit.Test
 
 class ModelPackageDeviceTest {
-    @Test fun extractReleaseFromLocalArchiveOnAndroid() = runBlocking {
+    @Test fun extractBundledModelOnAndroid() = runBlocking {
         val app = InstrumentationRegistry.getInstrumentation().targetContext
-        val dir = File(requireNotNull(app.getExternalFilesDir(null)), "rc4-archive-test")
-        val source = File(dir, "yanhe-r3.zip")
-        assumeTrue(source.exists())
-        val hashes = app.assets.open("director/parts.txt").bufferedReader().readLines().map { it.substringBefore(' ') }
+        assumeTrue("yanhe-r3.zip" in app.assets.list("director").orEmpty())
+        val dir = File(app.cacheDir, "offline-model-test").apply { mkdirs() }
         val installed = File(dir, R3Package.fileName)
         require(!installed.exists())
         try {
-            R3Package.install(dir, hashes) {}
+            R3Package.install(dir, app.assets) {}
             assertEquals(R3Package.modelSize, installed.length())
-            assertEquals(R3Package.zipSize, source.length())
+            assertFalse(File(dir, "yanhe-r3.zip").exists())
         } finally {
             installed.delete()
         }

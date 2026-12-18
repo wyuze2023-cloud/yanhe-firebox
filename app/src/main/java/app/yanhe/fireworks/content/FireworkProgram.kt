@@ -23,15 +23,31 @@ internal const val MaxProgramShots = 60
 internal const val MaxDirectorShots = 6
 internal const val MaxProgramDurationSeconds = 180
 
-internal enum class ShotPalette(@StringRes val title: Int, val core: Int, val spark: Int) {
-    Gold(R.string.palette_gold, 0xFFDF71, 0xFFAD2F),
-    Blue(R.string.palette_blue, 0x71DBFF, 0x258CFF);
+// Display-referred approximations for additive RGB fans, not measured spectra.
+// Keep Gold and Blue stable for saved scores. Tint only the hot centre towards white.
+internal enum class ShotPalette(
+    @StringRes val title: Int, val token: String, val core: Int, val spark: Int, val cooling: Int,
+) {
+    Gold(R.string.palette_gold, "金", 0xFFE698, 0xFFAD2F, 0xDC5415),
+    Blue(R.string.palette_blue, "蓝", 0xA8EFFF, 0x258CFF, 0x305CCE),
+    Strontium(R.string.palette_strontium, "红", 0xFF9980, 0xFF2435, 0xB60924),
+    Barium(R.string.palette_barium, "绿", 0xC3FFA0, 0x62ED42, 0x159E51),
+    Copper(R.string.palette_copper, "铜蓝", 0x88BEFF, 0x2562FF, 0x2827B5),
+    Sodium(R.string.palette_sodium, "黄", 0xFFF6AC, 0xFFDA17, 0xF78C0B),
+    Calcium(R.string.palette_calcium, "橙", 0xFFC584, 0xFF641E, 0xCE2D0A),
+    Violet(R.string.palette_violet, "紫", 0xE6B9FF, 0xA354FF, 0x5D20BF),
+    Silver(R.string.palette_silver, "白", 0xFFFAF0, 0xDFEDFF, 0x8996BB);
+
+    fun next() = entries[(ordinal + 1) % entries.size]
 }
 
+// The two secondary ports always bisect the main lanes, including in the preview.
+internal const val MainLaneSpacing = .35f
+
 internal enum class LaunchPosition(@StringRes val title: Int, val x: Float) {
-    Left(R.string.position_left, -0.28f),
+    Left(R.string.position_left, -MainLaneSpacing),
     Center(R.string.position_center, 0f),
-    Right(R.string.position_right, 0.28f);
+    Right(R.string.position_right, MainLaneSpacing);
 }
 
 internal data class ProgramShot(
@@ -162,13 +178,13 @@ internal data class FireworkProgram(val shots: List<ProgramShot>) {
         fun showcase() = FireworkProgram(
             listOf(
                 ProgramShot(1, 1, BurstShape.Sphere, ShotPalette.Gold, LaunchPosition.Left, 1823),
-                ProgramShot(2, 6, BurstShape.Ring, ShotPalette.Blue, LaunchPosition.Center, 2909),
-                ProgramShot(3, 11, BurstShape.DoublePeony, ShotPalette.Gold, LaunchPosition.Right, 3917),
-                ProgramShot(4, 16, BurstShape.Chrysanthemum, ShotPalette.Blue, LaunchPosition.Center, 4513),
-                ProgramShot(5, 21, BurstShape.Saturn, ShotPalette.Gold, LaunchPosition.Left, 5741),
-                ProgramShot(6, 26, BurstShape.Willow, ShotPalette.Blue, LaunchPosition.Left, 6701, formation = SalvoFormation.Crown),
-                ProgramShot(7, 26, BurstShape.Heart, ShotPalette.Gold, LaunchPosition.Center, 7177, formation = SalvoFormation.Crown),
-                ProgramShot(8, 26, BurstShape.Willow, ShotPalette.Blue, LaunchPosition.Right, 6701, formation = SalvoFormation.Crown),
+                ProgramShot(2, 6, BurstShape.Ring, ShotPalette.Copper, LaunchPosition.Center, 2909),
+                ProgramShot(3, 11, BurstShape.DoublePeony, ShotPalette.Strontium, LaunchPosition.Right, 3917),
+                ProgramShot(4, 16, BurstShape.Chrysanthemum, ShotPalette.Barium, LaunchPosition.Center, 4513),
+                ProgramShot(5, 21, BurstShape.Saturn, ShotPalette.Violet, LaunchPosition.Left, 5741),
+                ProgramShot(6, 26, BurstShape.Willow, ShotPalette.Sodium, LaunchPosition.Left, 6701, formation = SalvoFormation.Crown),
+                ProgramShot(7, 26, BurstShape.Heart, ShotPalette.Strontium, LaunchPosition.Center, 7177, formation = SalvoFormation.Crown),
+                ProgramShot(8, 26, BurstShape.Willow, ShotPalette.Sodium, LaunchPosition.Right, 6701, formation = SalvoFormation.Crown),
             ),
         )
 

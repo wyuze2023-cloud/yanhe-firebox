@@ -8,11 +8,11 @@ internal data class SoundPoint(val x: Float, val y: Float, val z: Float)
 
 /** Positions are local metres. The field parent supplies placement and expansion exactly once. */
 internal object FireworkSoundPath {
-    fun position(shot: ProgramShot, ageSeconds: Float, lane: Int, pitch: Int): SoundPoint {
+    fun position(shot: ProgramShot, ageSeconds: Float, lane: Int, pitch: Int, extraRise: Float = 0f): SoundPoint {
         require(lane in 0..4 && pitch in 0 until FireworkSoundVariation.PitchCount)
         val launch = (ageSeconds / FireworkTiming.LaunchSeconds).coerceIn(0f, 1f)
         val x = shot.formation.x(shot.position, launch)
-        val y = shot.formation.y(shot.position, launch)
+        val y = shot.formation.y(shot.position, launch, extraRise)
         if (lane == 0 || launch == 0f || ageSeconds == FireworkTiming.LaunchSeconds) {
             return SoundPoint(x, y, 0f)
         }

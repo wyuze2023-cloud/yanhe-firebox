@@ -23,56 +23,50 @@ class ModelArchiveTest {
             it.closeEntry()
         }
     }.toByteArray()
-    private val parts = zip.toList().chunked(128).map { it.toByteArray() }
     private fun hash(bytes: ByteArray) = MessageDigest.getInstance("SHA-256").digest(bytes)
         .joinToString("") { "%02x".format(it) }
-    private val archive = ModelArchive(zip.size.toLong(), 128, parts.map(::hash), data.size.toLong(), hash(data))
+    private val archive = ModelArchive(data.size.toLong(), hash(data))
 
-    @Test fun resumesAfterCompletePartsAndReplacesOnlyVerifiedModel() {
-        val file = temp.newFile()
-        file.writeBytes(zip.copyOf(185))
-        val fetched = mutableListOf<Int>()
-        archive.prepare(file, false, {}, {}) { i, consume ->
-            fetched.add(i)
-            consume(parts[i].inputStream())
-        }
-        assertEquals((1 until parts.size).toList(), fetched)
-        val target = temp.newFile()
-        target.writeText("old")
-        archive.extract(file, target, {}, {})
+    @Test fun nonSeekableStreamReplacesOnlyVerifiedModel() {
+        val target = temp.newFile().apply { writeText("old") }
+        val progress = mutableListOf<String>()
+        archive.extract(zip.inputStream(), target, {}, {
+            assertEquals("old", target.readText())
+            progress.add(it)
+        })
+        assertTrue(progress.last().endsWith("100%"))
         assertArrayEquals(data, target.readBytes())
     }
 
-    @Test fun corruptLocalZipNeverFetchesOrModifiesSource() {
-        val file = temp.newFile()
-        val bad = zip.copyOf().apply { this[1] = 0 }
-        file.writeBytes(bad)
-        assertThrows(IllegalArgumentException::class.java) {
-            archive.prepare(file, true, {}, {}) { _, _ -> fail() }
+    @Test fun truncatedOrOversizedInputLeavesNoPartialModel() {
+        val target = temp.newFile().apply { writeText("old") }
+        assertThrows(java.io.IOException::class.java) {
+            archive.extract(zip.copyOf(zip.size / 2).inputStream(), target, {}, {})
         }
-        assertArrayEquals(bad, file.readBytes())
+        assertThrows(IllegalArgumentException::class.java) {
+            ModelArchive(64, hash(data)).extract(zip.inputStream(), target, {}, {})
+        }
+        assertEquals("old", target.readText())
+        assertFalse(File(target.path + ".tmp").exists())
     }
 
-    @Test fun corruptDownloadIsRejectedAndRetryRestartsAtBadPart() {
-        val file = temp.newFile()
-        assertThrows(IllegalStateException::class.java) {
-            archive.prepare(file, false, {}, {}) { i, consume ->
-                consume(if (i == 1) ByteArray(128).inputStream() else parts[i].inputStream())
-            }
+    @Test fun unexpectedEntryNameRejected() {
+        val changed = zip.clone().also { it[30] = 'z'.code.toByte() }
+        val target = temp.newFile()
+        assertThrows(IllegalArgumentException::class.java) {
+            archive.extract(changed.inputStream(), target, {}, {})
         }
-        archive.prepare(file, false, {}, {}) { i, consume ->
-            assertTrue(i >= 1)
-            consume(parts[i].inputStream())
-        }
-        assertArrayEquals(zip, file.readBytes())
+        assertEquals(0L, target.length())
     }
 
     @Test fun wrongDigestOrCancellationPreservesOriginal() {
-        val file = temp.newFile().apply { writeBytes(zip) }
         val target = temp.newFile().apply { writeText("old") }
-        val bad = ModelArchive(zip.size.toLong(), 128, parts.map(::hash), data.size.toLong(), hash(zip))
-        assertThrows(IllegalStateException::class.java) { bad.extract(file, target, {}, {}) }
-        assertThrows(InterruptedException::class.java) { archive.extract(file, target, { throw InterruptedException() }, {}) }
+        val bad = ModelArchive(data.size.toLong(), hash(zip))
+        assertThrows(IllegalStateException::class.java) { bad.extract(zip.inputStream(), target, {}, {}) }
+        var written = false
+        assertThrows(InterruptedException::class.java) {
+            archive.extract(zip.inputStream(), target, { if (written) throw InterruptedException() }, { written = true })
+        }
         assertEquals("old", target.readText())
         assertFalse(File(target.path + ".tmp").exists())
     }
@@ -82,11 +76,8 @@ class ModelArchiveTest {
         assumeTrue(root != null)
         val file = File(root, "yanhe-r3.zip")
         assumeTrue(file.isFile)
-        val hashes = File("src/main/assets/director/parts.txt").readLines().map { it.substringBefore(' ') }
-        val actual = ModelArchive(R3Package.zipSize, R3Package.chunkSize, hashes, R3Package.modelSize, R3Package.modelHash)
-        actual.prepare(file, true, {}, {}) { _, _ -> fail() }
         val target = temp.newFile()
-        actual.extract(file, target, {}, {})
+        ModelArchive(R3Package.modelSize, R3Package.modelHash).extract(file.inputStream(), target, {}, {})
         assertEquals(R3Package.modelSize, target.length())
     }
 }

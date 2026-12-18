@@ -7,8 +7,7 @@ import kotlinx.coroutines.flow.asStateFlow
 
 internal data class Installation(val busy: Boolean = false, val status: String = "", val ready: Boolean = false)
 
-// Keep one download across the planar, preview and Stage lifecycles. A process restart
-// simply rechecks complete segments on the next explicit install action.
+// One offline extraction survives changes between the home, preview and Stage windows.
 internal object DirectorInstaller {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var task: Job? = null
@@ -18,31 +17,27 @@ internal object DirectorInstaller {
     fun start(context: Context) {
         if (task?.isCompleted == false) return
         val app = context.applicationContext
-        current.value = Installation(true, "准备安装…")
+        current.value = Installation(true, "正在准备内置模型…")
         task = scope.launch {
             try {
-                val hashes = withContext(Dispatchers.IO) {
-                    app.assets.open("director/parts.txt").bufferedReader().useLines { lines ->
-                        lines.map { it.substringBefore(' ') }.toList()
-                    }
-                }
-                R3Package.install(DirectorRuntime.modelDir(app), hashes) {
+                R3Package.install(DirectorRuntime.modelDir(app), app.assets) {
                     current.value = Installation(true, it)
                 }
+                android.util.Log.i("YanheDirector", "Bundled R3 verified and ready")
                 current.value = Installation(ready = true)
             } catch (e: CancellationException) {
-                current.value = Installation(status = "已暂停，已下载的完整分段会保留")
+                current.value = Installation(status = "已取消，可重新解压内置模型")
                 throw e
             } catch (e: Exception) {
                 val hint = e.message?.takeIf { (it.firstOrNull()?.code ?: 0) > 127 }
-                current.value = Installation(status = hint ?: "安装中断，请检查网络和空间后重试")
+                current.value = Installation(status = hint ?: "解压中断，请检查存储空间后重试")
             }
         }
     }
 
-    fun pause() {
+    fun cancel() {
         val active = task?.takeIf { it.isActive } ?: return
-        current.value = Installation(true, "正在暂停…")
+        current.value = Installation(true, "正在取消…")
         active.cancel()
     }
 }

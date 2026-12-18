@@ -12,7 +12,7 @@ internal object DirectorIntent {
     }
     private val numerals = "零一二三四五六七八九"
     private val ordinal = Regex("第([零一二三四五六七八九十两\\d]+)(?:个|发|朵)?|首发|末发|最后(?:的|那)?一?(?:发|朵|个)")
-    private val colors = Regex("冰蓝|金(?!雨)|蓝|紫|粉|红|绿|白|橙|青")
+    private val colors = Regex("铜蓝|冰蓝|金(?!雨)|黄|蓝|紫|粉|红|绿|白|橙|青")
     private val shapes = mapOf(
         "双螺旋" to "双螺旋", "星河" to "星河", "银河" to "星河", "潮汐" to "潮汐",
         "皇冠" to "皇冠", "金雨" to "金雨", "棱镜" to "棱镜", "土星" to "土星",

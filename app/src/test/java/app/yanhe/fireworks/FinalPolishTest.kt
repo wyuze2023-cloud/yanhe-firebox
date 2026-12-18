@@ -93,7 +93,7 @@ class FinalPolishTest {
             assertTrue(mesh.indices.all { it in mesh.vertices.indices })
             assertTrue(mesh.vertices.all { it.y <= DisplayCase.Floor + .01f || it.y >= DisplayCase.Top - .04f })
             val bright = mesh.vertices.maxBy { it.rgba and 255 }
-            assertEquals(lane.x * 1.47f, bright.x, .09f)
+            assertEquals(lane.x * 1.47f, bright.x, .03f)
         }
         for (shape in BurstShape.entries) {
             assertEquals(0f, DisplayCase.rimIntensity(-.05f, shape, 3))

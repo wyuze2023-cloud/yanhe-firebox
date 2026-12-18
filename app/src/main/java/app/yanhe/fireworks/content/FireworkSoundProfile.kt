@@ -180,3 +180,45 @@ internal class HandheldSoundEnvelope {
 
     private companion object { const val AttackSeconds = .035f }
 }
+
+/** Ground sounds use the particle clock. A skipped frame cannot queue old candle beats. */
+internal object GroundSound {
+    const val FountainSeconds = 1.30f
+    const val CandleSeconds = 0.245f
+    const val LanceSeconds = 0.715f
+    const val Level = 0.34f
+
+    fun count(style: GroundStyle) = if (style == GroundStyle.Candle) 3 else 2
+    fun file(style: GroundStyle, take: Int) = "ground-${style.name.lowercase()}-${take + 1}.wav"
+
+    fun beat(style: GroundStyle, localTime: Float): Int {
+        if (localTime < 0f) return -1
+        val beat = if (style == GroundStyle.Candle) (localTime / GroundCue.CandleBeat).toInt() else 0
+        val length = when (style) {
+            GroundStyle.Fountain -> FountainSeconds
+            GroundStyle.Candle -> CandleSeconds
+            GroundStyle.Lance -> LanceSeconds
+        }
+        return if (beat < 3 && localTime - beat * GroundCue.CandleBeat < length) beat else -1
+    }
+
+    // A short tube puff loses its attack if we seek into it. Preserve a slightly
+    // late strike, but leave a clear gap before the opposite side answers.
+    fun startAt(style: GroundStyle, age: Float): Float = when {
+        style == GroundStyle.Candle -> if (age <= .110f) 0f else -1f
+        age <= .035f -> 0f
+        else -> age
+    }
+
+    fun take(cue: GroundCue, side: Int, beat: Int): Int {
+        val n = count(cue.style)
+        return (cue.soundVariant % n + beat + if (side > 0) 1 else 0) % n
+    }
+
+    // Leave room for the main report, including the whole span of a travelling volley.
+    fun gain(cue: GroundCue, elapsed: Float): Float {
+        val before = sparkEase((cue.firstBurst - elapsed) / .055f)
+        val after = sparkEase((elapsed - cue.lastBurst - .045f) / .16f)
+        return .36f + .64f * maxOf(before, after)
+    }
+}

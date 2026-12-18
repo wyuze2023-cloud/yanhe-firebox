@@ -13,7 +13,6 @@ internal object DirectorRuntime {
     private const val hash = "cd70221bebaee0503e0f6717e174250cd7825aa88438b3aabec9ad55731d9bb1"
     fun modelDir(context: Context) = context.getExternalFilesDir(null) ?: context.filesDir
     fun hasR3(context: Context) = File(modelDir(context), R3Package.fileName).length() == R3Package.modelSize
-    fun hasModel(context: Context) = hasR3(context) || File(modelDir(context), "model.gguf").isFile
     private val serial = Mutex()
     private var verified: Pair<String,Long>? = null
 
@@ -54,6 +53,8 @@ internal object DirectorRuntime {
                     "--no-conversation","--no-display-prompt","--no-warmup","--simple-io",
                     "--device",if (htp) "HTP0" else "none","-ngl",if (htp) "99" else "0",
                     "--grammar",asset("$protocol.gbnf"),"-p",prompt)
+                // Keep discovery of the ARM CPU backends inside the APK native library directory.
+                builder.directory(File(dir))
                 builder.environment()["LD_LIBRARY_PATH"] = dir
                 builder.environment()["ADSP_LIBRARY_PATH"] = "$dir;/vendor/lib/rfsa/adsp;/dsp"
                 val start = SystemClock.elapsedRealtime()
@@ -67,7 +68,7 @@ internal object DirectorRuntime {
                                 .forEach { Log.i("YanheDirector", it.take(220)) }
                         }
                     }
-                    withTimeout(30000) {
+                    withTimeout(60000) {
                         while (proc.isAlive) delay(40)
                     }
                     logs.await()

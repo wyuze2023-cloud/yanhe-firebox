@@ -12,7 +12,7 @@ internal data class DirectorDraft(val program: FireworkProgram, val index: Int, 
             fun label(rgb: Int) = colors.entries.find { it.value == rgb }?.key
                 ?: "#" + rgb.toString(16).padStart(6, '0')
             label(recipe.primaryColor) + "→" + label(recipe.secondaryColor)
-        } ?: if (s.palette == ShotPalette.Blue) "蓝" else "金"
+        } ?: s.palette.token
         "${i+1} · ${"%.2f".format(java.util.Locale.ROOT, s.launchTime)}s ${"左中右"[s.position.ordinal]} $color$name"
     }.joinToString("\n")
 
@@ -83,12 +83,9 @@ internal data class DirectorDraft(val program: FireworkProgram, val index: Int, 
             require(end == null && !obj.has("旋转") && !obj.has("纵深") && !obj.has("重力")) {
                 "请先选星河、双螺旋、皇冠、潮汐、金雨或棱镜，再调整渐变与运动"
             }
-            val palette = when (color) {
-                null -> base.palette
-                colors["金"] -> ShotPalette.Gold
-                colors["蓝"] -> ShotPalette.Blue
-                else -> throw IllegalArgumentException("基础造型支持金色和蓝色，其他颜色请搭配星河等配方")
-            }
+            val palette = if (color == null) base.palette else ShotPalette.entries.firstOrNull {
+                it.token == obj.getString("色") || (it == ShotPalette.Blue && obj.getString("色") == "冰蓝")
+            } ?: throw IllegalArgumentException("这个颜色请搭配星河等渐变造型")
             return result.copy(shape = shapes[name] ?: base.shape, palette = palette, recipe = null)
         }
         val old = base.recipe
@@ -109,7 +106,7 @@ internal data class DirectorDraft(val program: FireworkProgram, val index: Int, 
     }
 
     companion object {
-        private val colors = mapOf("金" to 0xffc34e, "蓝" to 0x398cff, "冰蓝" to 0x84eaff,
+        private val colors = mapOf("铜蓝" to ShotPalette.Copper.spark, "黄" to ShotPalette.Sodium.spark, "金" to 0xffc34e, "蓝" to 0x398cff, "冰蓝" to 0x84eaff,
             "紫" to 0xae69ff, "粉" to 0xff85c1, "红" to 0xff373f, "绿" to 0x52f594,
             "白" to 0xfffaff, "橙" to 0xff782d, "青" to 0x36ffed)
         private val positions = listOf("左","中","右").zip(LaunchPosition.entries).toMap()

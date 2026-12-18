@@ -170,17 +170,13 @@ internal fun FireworkStage(
     var pinned by remember { mutableStateOf(false) }
     val guide = programState.guide
     val guiding = showcase && guide.wants(GuideStop.Sky)
-    val simplify = !guiding && StageEntrance.canSimplify(playback.phase, tools, !room && loadingSky, !room && skyFailed)
-    LaunchedEffect(guiding, playback.phase) {
-        if (guiding && playback.phase == PlaybackPhase.Playing) {
-            delay(12000L)
-            guide.finish(GuideStop.Sky)
-        }
-    }
-    LaunchedEffect(simplify, pinned, playback.run) {
+    var tipIndex by remember { mutableIntStateOf(0) }
+    val simplify = StageEntrance.canSimplify(playback.phase, tools, !room && loadingSky, !room && skyFailed)
+    // Collapse the controls, not the lesson. Expanding returns to the player's last tip.
+    LaunchedEffect(simplify, pinned, playback.run, guiding, tipIndex) {
         quiet = false
         if (showcase && simplify && !pinned) {
-            delay(StageEntrance.QuietAfterMs)
+            delay(if (guiding) 12000L else StageEntrance.QuietAfterMs)
             quiet = true
         }
     }
@@ -329,25 +325,30 @@ internal fun FireworkStage(
                         modifier = Modifier.width(450.dp)
                             .clip(RoundedCornerShape(20.dp))
                             .backgroundMaterial()
-                            .animateContentSize(tween(180))
+                            .animateContentSize(tween(StageEntrance.PanelMs))
                             .padding(16.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        if (guiding) {
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        val compact = quiet && simplify && !pinned
+                        if (guiding && !compact && tools.isEmpty()) {
+                            val tips = GuideTips.sky
+                            val tip = tips[tipIndex]
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp),
                                 verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                                Column(Modifier.weight(1f)) {
-                                    Text("下方可选现实房间或夜空",
-                                        style = PicoTheme.typography.titleSmall)
-                                    Text("点「指尖」选烟花，拇指和食指捏合点亮，松开熄灭。",
-                                        style = PicoTheme.typography.bodyMedium)
+                                Text("${tipIndex + 1}/${tips.size}  ·  ${tip.title}",
+                                    modifier = Modifier.weight(1f), style = PicoTheme.typography.titleSmall)
+                                if (tipIndex > 0) Button(size = ButtonDefaults.Small, onClick = { tipIndex = (tipIndex - 1).coerceAtLeast(0) }) {
+                                    Text("上一条")
+                                }
+                                if (tipIndex < tips.lastIndex) Button(size = ButtonDefaults.Small, onClick = { tipIndex = (tipIndex + 1).coerceAtMost(tips.lastIndex) }) {
+                                    Text("下一条")
                                 }
                                 Button(size = ButtonDefaults.Small, onClick = { guide.finish(GuideStop.Sky) }) {
-                                    Text("知道了")
+                                    Text(if (tipIndex == tips.lastIndex) "完成" else "收起")
                                 }
                             }
+                            Text(tip.detail, style = PicoTheme.typography.bodyMedium)
                         }
-                        val compact = quiet && simplify
                         if (!compact) {
                             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 Text(
@@ -425,7 +426,6 @@ internal fun FireworkStage(
                             for (tool in listOf("节目", "指尖", "场地")) {
                                 ToggleButton(size = ButtonDefaults.Small, checked = tools == tool, enabled = !closing, modifier = Modifier.weight(1f),
                                     onCheckedChange = {
-                                        if (guiding) guide.finish(GuideStop.Sky)
                                         tools = if (it) tool else ""
                                     }) {
                                     Text(if (tool == "指尖" && selectedHandheld != null)
@@ -434,7 +434,8 @@ internal fun FireworkStage(
                             }
                         }
                         if (tools == "节目") {
-                            Text(stringResource(R.string.stage_program_select))
+                            Text(if (guiding) "横滑选节目，再点「播放节目」。切换会停止当前放映。"
+                                else stringResource(R.string.stage_program_select))
                             Row(
                                 modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).selectableGroup(),
                                 horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -458,7 +459,8 @@ internal fun FireworkStage(
                             }
                         }
                         if (tools == "指尖") {
-                            Text(stringResource(R.string.handheld_title))
+                            Text(if (guiding) "先选效果并允许手部追踪，再松开选中时的捏合。"
+                                else stringResource(R.string.handheld_title))
                             Row(
                                 modifier = Modifier.horizontalScroll(rememberScrollState()).selectableGroup(),
                                 horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -492,6 +494,8 @@ internal fun FireworkStage(
                         }
                         if (tools == "场地") {
                             Text(stringResource(R.string.stage_scale_value, (expansion * 100f).roundToInt()))
+                            if (guiding) Text("向左拖动缩回烟花盒，向右拖动展开。桌面放置需允许空间数据。",
+                                style = PicoTheme.typography.bodyMedium)
                             Slider(
                                 value = expansion,
                                 onValueChange = { value ->
@@ -522,7 +526,7 @@ internal fun FireworkStage(
                                         val target = if (expanded) 0f else 1f
                                         transition?.cancel()
                                         transition = scope.launch {
-                                            animate(expansion, target, animationSpec = tween(1350)) { value, _ ->
+                                            animate(expansion, target, animationSpec = tween(StageEntrance.ResizeMs)) { value, _ ->
                                                 expansion = value
                                             }
                                         }
@@ -621,7 +625,7 @@ internal fun FireworkStage(
                     }
                 }
                 animate(0f, 1f, animationSpec = tween(StageEntrance.ExpandMs, easing = LinearEasing)) {
-                    value, _ -> expansion = StageEntrance.expansion(value)
+                    value, _ -> expansion = StageEntrance.entranceProgress(value)
                 }
                 ready.join()
                 if (closing || playback.phase != PlaybackPhase.Idle) return@launch
@@ -802,8 +806,9 @@ private class StageScene {
                 val ratio = layout.soundScale
                 scaleVector = Vector3(ratio, ratio, ratio)
             }
-            burst?.setSize(layout.pointScale, layout.bloomScale)
-            programRenderer?.setSize(layout.pointScale, layout.bloomScale)
+            burst?.setLayout(layout)
+            programRenderer?.setLayout(layout)
+            deck.setSmokeLift(layout.extraRise)
             deck.updateAppearance(expansion, showcase)
             appliedExpansion = expansion
             appliedShowcase = showcase
@@ -875,6 +880,8 @@ internal fun computeStagePlacement(expansion: Float): Vector3 {
     return Vector3(.35f * DisplayCase.opacity(t), 1.15f - 0.23f * t, -1.8f - t)
 }
 
+internal const val ShowEyeHeight = 1.55f
+
 internal data class ShowLayout(
     val origin: Vector3,
     val fieldScale: Float,
@@ -882,6 +889,8 @@ internal data class ShowLayout(
     val bloomScale: Float,
     val soundScale: Float,
     val soundOffset: Vector3,
+    val extraRise: Float,
+    val facingWeight: Float,
 )
 
 internal fun showLayout(expansion: Float, showcase: Boolean, anchored: Boolean): ShowLayout {
@@ -889,13 +898,17 @@ internal fun showLayout(expansion: Float, showcase: Boolean, anchored: Boolean):
     val original = DisplayCase.fieldScale(expansion, anchored)
     // Wait for the acrylic shell to disappear. Real tables retain their exact contact transform.
     val t = if (showcase && !anchored) StageEntrance.expansion((expansion - .38f) / .62f) else 0f
-    val origin = Vector3(base.x, base.y + .14f * t, base.z - 1.85f * t)
-    val scale = original + 2.3f * t
+    // Widen the firing line and lift the secondary plumes while keeping the pad on
+    // its original plane. Compensate the shell radius independently of the field.
+    val previousScale = original + 2.3f * t
+    val scale = previousScale + 2f * t
+    val origin = Vector3(base.x, base.y + (.14f - 2f * DisplayCase.Pad) * t, base.z - 7.2f * t)
+    val bloom = (1f + .32f * t) * previousScale / scale
     // Compress only acoustic distance about the nominal viewer. This preserves direction
     // at the central seat without letting inverse-square attenuation swallow the boom.
     val ratio = base.z / origin.z
-    val offset = (Vector3(0f, 1.55f, 0f) - origin) * ((1f - ratio) / scale)
-    return ShowLayout(origin, scale, (1f + .12f * t) / sqrt(original), 1f + .32f * t, ratio, offset)
+    val offset = (Vector3(0f, ShowEyeHeight, 0f) - origin) * ((1f - ratio) / scale)
+    return ShowLayout(origin, scale, (1f + .29f * t) / sqrt(original), bloom, ratio, offset, .31f * t, t)
 }
 
 internal data class FireworkFieldAppearance(
@@ -997,6 +1010,11 @@ internal class FireworkField : AutoCloseable {
                 rotation = horizontalRotation,
                 drawOrderGroup = drawOrderGroup,
             )
+        }
+        val accentMarker = MeshResource.createPlane(.066f, .066f, 0f).also(meshes::add)
+        for (side in intArrayOf(-1, 1)) {
+            attachModel(entity, accentMarker, Vector3(GroundCue.origin(side), -.156f, 0f),
+                marker, rotation = horizontalRotation, drawOrderGroup = drawOrderGroup)
         }
         val poolMesh = MeshResource.createPlane(.79f, .54f, 0f).also(meshes::add)
         val glow = additiveMaterial(Color4.WHITE, 0f, markerTexture)
@@ -1103,6 +1121,10 @@ internal class FireworkField : AutoCloseable {
         val material = additiveMaterial(Color4(.425f, .425f, .425f, 1f), 1f, texture(atlas, "yanhe-smoke-atlas"))
         smoke = attachModel(entity, mesh, Vector3.ZERO, material, drawOrderGroup = group, order = 2)
             .apply { enabled = false }
+    }
+
+    fun setSmokeLift(extraRise: Float) {
+        smoke?.components?.get(TransformComponent::class.java)?.position = Vector3(0f, extraRise, 0f)
     }
 
     fun updateSmoke(owner: Any, shots: List<ProgramShot>, seconds: Float, duration: Float) {

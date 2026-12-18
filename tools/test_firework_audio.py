@@ -66,9 +66,10 @@ class FireworkAudioTests(unittest.TestCase):
                                (i, 3, f'near-{family}.wav'), (i, 4, f'far-{i+1}.wav')))
         ascents = [(style, cents, f'ascent-{style+1}{suffix}.wav')
                    for style in range(6) for cents, suffix in ((-50, '-low'), (0, ''), (50, '-high'))]
-        self.assertEqual({name for _, _, name in ALL_CUES + companions + ascents} | set(audio.LOOPS) | {'handheld_salvo.wav'},
+        ground = {f"ground-{kind}-{i+1}.wav" for kind, (count, _, _) in audio.GROUND.items() for i in range(count)}
+        self.assertEqual({name for _, _, name in ALL_CUES + companions + ascents} | set(audio.LOOPS) | ground | {'handheld_salvo.wav'},
                          set(self.samples))
-        self.assertEqual(75, len(self.manifest['assets']))
+        self.assertEqual(82, len(self.manifest['assets']))
         self.assertEqual(ascents, [(d['style'], d['pitch_cents'], d['file'])
                                   for d in self.manifest['ascent_mix']['objects']])
         self.assertEqual(companions, [(d['profile'], d['lane'], d['file'])
@@ -78,6 +79,21 @@ class FireworkAudioTests(unittest.TestCase):
         for filename in self.samples:
             with self.subTest(filename=filename), wave.open(str(audio.OUTPUT_DIR / filename), "rb") as clip:
                 self.assertEqual((1, 2, 48000), (clip.getnchannels(), clip.getsampwidth(), clip.getframerate()))
+
+    def test_ground_tracks_are_short_decorrelated_and_leave_room_for_the_main_report(self):
+        main = window(self.samples["firework.wav"], audio.LAUNCH, audio.LAUNCH + .1) * audio.MAIN_LEVEL
+        volume = audio.constant("FireworkSoundProfile.kt", "Level")
+        for kind, (count, seconds, target) in audio.GROUND.items():
+            clips = [self.samples[f"ground-{kind}-{i+1}.wav"] for i in range(count)]
+            for i, clip in enumerate(clips):
+                self.assertEqual(len(clip), round(seconds * audio.SAMPLE_RATE))
+                np.testing.assert_array_equal(pcm16(audio.ground_sound(kind, i)), clip * 32768)
+                self.assertTrue(np.all(clip[-360:] == 0))
+                self.assertAlmostEqual(rms(clip), target, places=4)
+                pair = clip + clips[(i + 1) % count]
+                self.assertLess(abs(np.corrcoef(clip, clips[(i + 1) % count])[0, 1]), .40)
+                self.assertLess(relative_db(pair * volume * .36, main), -15)
+                self.assertGreater(rms(window(clip, 0, .08)), .004)
 
     def test_manifest_matches_actual_asset_hashes(self):
         for item in self.manifest["assets"]:

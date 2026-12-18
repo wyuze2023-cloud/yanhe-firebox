@@ -100,6 +100,13 @@
     <string name="program_position">位置 · %1$s</string>
     <string name="palette_gold">暖金</string>
     <string name="palette_blue">冰蓝</string>
+    <string name="palette_strontium">锶红</string>
+    <string name="palette_barium">钡绿</string>
+    <string name="palette_copper">铜蓝</string>
+    <string name="palette_sodium">钠黄</string>
+    <string name="palette_calcium">钙橙</string>
+    <string name="palette_violet">紫罗兰</string>
+    <string name="palette_silver">银白</string>
     <string name="position_left">左侧</string>
     <string name="position_center">中央</string>
     <string name="position_right">右侧</string>

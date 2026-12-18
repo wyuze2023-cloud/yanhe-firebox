@@ -101,8 +101,7 @@ internal class BurstFirework(
 ) : Component(), AutoCloseable {
     private var shot = DefaultShot
     private var mesh = AnimatedFireworkMesh(owner, ProgramPointCount, shot, drawOrderGroup).apply { setVisible(false) }
-    private var pointSizeScale = 1f
-    private var bloomScale = 1f
+    private var layout: ShowLayout? = null
     private var age = FireworkTiming.ShotSeconds
     private var awaitingFirstFrame = false
     private var soundEnabled = true
@@ -111,7 +110,7 @@ internal class BurstFirework(
     fun play(selectedShot: ProgramShot = DefaultShot, withSound: Boolean = true) {
         if (selectedShot != shot) {
             val nextMesh = AnimatedFireworkMesh(owner, ProgramPointCount, selectedShot, drawOrderGroup).apply {
-                setSize(pointSizeScale, bloomScale)
+                layout?.let(::setLayout)
             }
             mesh.close()
             shot = selectedShot
@@ -121,7 +120,10 @@ internal class BurstFirework(
         deck?.lightAtLaunch(this, shot)
         audio?.stop()
         if (withSound && soundEnabled) {
-            val sound = audio ?: FireworkAudio(audioRoot, "single").also { audio = it }
+            val sound = audio ?: FireworkAudio(audioRoot, "single").also {
+                it.setRise(layout?.extraRise ?: 0f)
+                audio = it
+            }
             sound.start(shot, true)
         }
         awaitingFirstFrame = mesh.update(age, 0) != MeshWrite.Updated
@@ -141,10 +143,10 @@ internal class BurstFirework(
         if (!enabled) audio?.stop()
     }
 
-    fun setSize(scale: Float, bloom: Float) {
-        bloomScale = bloom
-        pointSizeScale = scale
-        mesh.setSize(scale, bloom)
+    fun setLayout(value: ShowLayout) {
+        layout = value
+        mesh.setLayout(value)
+        audio?.setRise(value.extraRise)
     }
 
     fun advance(deltaSeconds: Float) {
@@ -187,15 +189,18 @@ internal class ProgramRenderer(
     private val meshes = mutableMapOf<Int, AnimatedFireworkMesh>()
     private var active = emptyList<ProgramShot>()
     private var currentRound = emptyList<ProgramShot>()
+    private var ground: GroundMesh? = null
+    private var groundCue: GroundCue? = null
+    private var roundIndex = 0
     private val visible = mutableSetOf<Int>()
-    private var pointSizeScale = 1f
-    private var bloomScale = 1f
+    private var layout: ShowLayout? = null
     private val audio = FireworkAudio(audioRoot, surface)
+    private val groundAudio = GroundAudio(audioRoot, surface)
 
-    fun setSize(scale: Float, bloom: Float) {
-        bloomScale = bloom
-        pointSizeScale = scale.coerceIn(0.20f, 1f)
-        meshes.values.forEach { it.setSize(pointSizeScale, bloomScale) }
+    fun setLayout(value: ShowLayout) {
+        layout = value
+        meshes.values.forEach { it.setLayout(value) }
+        audio.setRise(value.extraRise)
     }
 
     fun advance(deltaSeconds: Float) {
@@ -214,7 +219,13 @@ internal class ProgramRenderer(
                 isPaused = playback.phase == PlaybackPhase.Paused,
                 soundEnabled = playback.soundEnabled,
             )
-            if (run == null || playback.phase != PlaybackPhase.Playing) return
+            if (run == null) return
+            if (playback.phase == PlaybackPhase.Paused) {
+                groundCue?.let {
+                    groundAudio.update(it, (run.seconds - currentRound.first().seconds).toFloat(), true, playback.soundEnabled)
+                }
+            }
+            if (playback.phase != PlaybackPhase.Playing) return
             run.advanceTimed(deltaSeconds, { round ->
                 // A legal 3 s gap leaves 526 ms of embers during the next lift.
                 // Retain only still-live shots, even when one frame crosses several rounds.
@@ -227,6 +238,10 @@ internal class ProgramRenderer(
                     live
                 } + round
                 currentRound = round
+                val cue = GroundCue(round, roundIndex++)
+                groundCue = cue
+                if (ground == null) ground = GroundMesh(owner, drawOrderGroup, cue)
+                Log.i(Tag, "$surface ground style=${cue.style} at=${round.first().seconds} left=+${cue.offset(-1)} right=+${cue.offset(1)}")
                 deck?.lightRound(this, round)
             }) { shot ->
                 // A late update can cross two lifts. An older live tail is visual only.
@@ -241,6 +256,10 @@ internal class ProgramRenderer(
             if (active.isNotEmpty()) {
                 val elapsed = (run.seconds - currentRound.first().seconds).toFloat()
                 val next = run.upcoming?.first()?.seconds ?: run.durationSeconds
+                groundCue?.let {
+                    groundAudio.update(it, elapsed, false, playback.soundEnabled)
+                    ground?.update(it, elapsed, layout?.pointScale ?: 1f)
+                }
                 deck?.updateLight(this, elapsed, (next - run.seconds).toFloat())
                 for (shot in active) {
                     val age = (run.seconds - shot.launchTime).toFloat()
@@ -282,11 +301,14 @@ internal class ProgramRenderer(
         val mesh = AnimatedFireworkMesh(owner, ProgramPointCount, shot, drawOrderGroup,
             reflected = preparedRun?.reflectedIds?.contains(shot.id) == true)
         meshes[shot.id] = mesh
-        mesh.setSize(pointSizeScale, bloomScale)
+        layout?.let(mesh::setLayout)
         mesh.setVisible(false)
     }
 
     private fun hideActive() {
+        groundAudio.stop()
+        ground?.hide()
+        groundCue = null
         for (shot in active) meshes.remove(shot.id)?.close()
         visible.clear()
         active = emptyList()
@@ -294,6 +316,11 @@ internal class ProgramRenderer(
     }
 
     fun reset() {
+        groundAudio.stop()
+        ground?.close()
+        ground = null
+        groundCue = null
+        roundIndex = 0
         deck?.clearLight(this)
         audio.stop()
         visible.clear()
@@ -305,6 +332,7 @@ internal class ProgramRenderer(
     }
 
     override fun close() {
+        groundAudio.close()
         audio.close()
         reset()
     }

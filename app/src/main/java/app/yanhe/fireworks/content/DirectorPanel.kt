@@ -1,5 +1,6 @@
 package app.yanhe.fireworks.content
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
@@ -40,7 +41,10 @@ internal fun DirectorPanel(state: FireworkProgramState, preview: () -> Unit, wat
     val translated = remember { android.os.Build.SUPPORTED_ABIS.any { it == "x86_64" || it == "x86" } }
     val supported = remember { !translated && DirectorRuntime.installed(context) }
     var repair by remember { mutableStateOf(false) }
-    val installed = supported && !repair && remember(installation.ready) { DirectorRuntime.hasModel(context) }
+    val installed = supported && !repair && trained
+    LaunchedEffect(supported) {
+        if (supported && !trained && installation == Installation()) DirectorInstaller.start(context)
+    }
     LaunchedEffect(installation.ready) { if (installation.ready) repair = false }
     var job by remember { mutableStateOf<Job?>(null) }
     var message by remember { mutableStateOf("") }
@@ -51,7 +55,11 @@ internal fun DirectorPanel(state: FireworkProgramState, preview: () -> Unit, wat
     val name = if (draft == null) base.name else state.draftTitle
     val available = state.ready && !opening && job == null
     val guide = state.guide
-    val guiding = guide.wants(GuideStop.Home)
+    val returningDraft = draft != null && !guide.wants(GuideStop.Home) && guide.wants(GuideStop.Draft)
+    val guiding = guide.wants(GuideStop.Home) || returningDraft
+    fun finishDraftHint() {
+        if (draft != null) guide.finish(GuideStop.Draft)
+    }
     val gold = colorResource(R.color.firework_gold)
     val ink = Color(0xFF10192D)
     val pearl = Color(0xFFFFE5AB)
@@ -79,15 +87,15 @@ internal fun DirectorPanel(state: FireworkProgramState, preview: () -> Unit, wat
                 ToggleButton(size = ButtonDefaults.Regular, checked = panel == "library", enabled = available,
                     onCheckedChange = { panel = if (it) "library" else "" }) { Text("我的节目") }
             } else {
-                Button(enabled = available, onClick = { state.dismissShow(); panel = ""; message = "" }) { Text("回到原节目") }
+                Button(enabled = available, onClick = { finishDraftHint(); state.dismissShow(); panel = ""; message = "" }) { Text("回到原节目") }
                 Button(enabled = available && state.storageStatus != ProgramStorageStatus.ReadFailed,
-                    onClick = { state.keepShow(); panel = ""; message = "" }) { Text("另存节目") }
+                    onClick = { finishDraftHint(); state.keepShow(); panel = ""; message = "" }) { Text("另存节目") }
             }
         }
         StorageNotice(state)
         if (!state.ready) return@Column
         Box(Modifier.fillMaxWidth().height(if (installed) 326.dp else 362.dp)) {
-            Crossfade(program, modifier = Modifier.fillMaxSize(), animationSpec = tween(220), label = "show cover") {
+            Crossfade(program, modifier = Modifier.fillMaxSize(), animationSpec = tween(StageEntrance.CoverFadeMs), label = "show cover") {
                 ShowCover(it)
             }
             Column(Modifier.align(Alignment.CenterStart).padding(start = 32.dp).fillMaxWidth(.52f),
@@ -106,19 +114,11 @@ internal fun DirectorPanel(state: FireworkProgramState, preview: () -> Unit, wat
                 }
                 if (guiding) {
                     Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                        Text(when (panel) {
-                            "tune" -> "微调  ·  试试换色或齐射收尾"
-                            "library" -> "我的节目  ·  选好后再点一次收起"
-                            else -> if (installed) "AI 编排  ·  点下方输入框，用键盘听写" else "选节目  ·  点下方精选，再点「桌上预演」"
-                        }, color = pearl, style = PicoTheme.typography.bodyMedium)
-                        Text(when {
-                            panel == "tune" -> "满意后点「另存节目」，原节目会保留。"
-                            panel == "library" -> "想单独改某一发，点「逐发调整」。"
-                            installed -> "点「AI 编排并预演」，回到主窗可微调、另存。"
-                            translated -> "模拟器仅支持精选。装有模型的头显可听写，再点「AI 编排并预演」。"
-                            supported -> "安装 AI 后可听写编排。下载期间也能播放精选节目。"
-                            else -> "本机未配置 AI 编排，精选节目也能微调和另存。"
-                        }, color = Color.White, style = PicoTheme.typography.bodyMedium)
+                        val tip = GuideTips.home(panel, draft != null, installed,
+                            state.wish.isNotBlank() && draft == null,
+                            job != null, installation.busy, supported)
+                        Text(tip.title, color = pearl, style = PicoTheme.typography.titleSmall)
+                        Text(tip.detail, color = Color.White, style = PicoTheme.typography.bodyMedium)
                     }
                 } else Text("在放映面板选择现实房间或两片夜空", color = Color.White.copy(alpha = .82f),
                     style = PicoTheme.typography.bodyMedium)
@@ -126,7 +126,7 @@ internal fun DirectorPanel(state: FireworkProgramState, preview: () -> Unit, wat
         }
         if (stageError) Text(stringResource(R.string.stage_open_failed))
         if (volumeError) Text(stringResource(R.string.volume_open_failed))
-        Column(Modifier.fillMaxWidth().animateContentSize(tween(190)), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(Modifier.fillMaxWidth().animateContentSize(tween(StageEntrance.PanelMs)), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             if (panel == "library" && draft == null) {
                 ProgramLibraryEditor(state, available, watch)
                 Button(enabled = available, onClick = edit) { Text("逐发调整") }
@@ -140,8 +140,15 @@ internal fun DirectorPanel(state: FireworkProgramState, preview: () -> Unit, wat
                         val tinted = remember(program, palette) { program.inPalette(palette) }
                         ToggleButton(size = ButtonDefaults.Regular, checked = tinted == program, enabled = available, onCheckedChange = {
                             if (it) state.offerShow(name, DirectorDraft(tinted, draft?.index ?: 0, draft?.appended == true))
-                        }) { Text(if (palette == ShotPalette.Gold) "暖金" else "冰蓝") }
+                        }) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Canvas(Modifier.size(12.dp)) { drawCircle(Color(0xff000000.toInt() or palette.spark)) }
+                                Text(stringResource(palette.title))
+                            }
+                        }
                     }
+                }
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (program.shots.any { it.position != LaunchPosition.Center }) Button(enabled = available, onClick = {
                         val mirrored = program.mirrored()
                         state.offerShow(name, DirectorDraft(mirrored, draft?.index ?: 0, draft?.appended == true))
@@ -201,14 +208,14 @@ internal fun DirectorPanel(state: FireworkProgramState, preview: () -> Unit, wat
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         if (installation.busy) {
-                            Button(onClick = DirectorInstaller::pause) { Text("暂停安装") }
+                            Button(onClick = DirectorInstaller::cancel) { Text("取消解压") }
                         } else {
                             Button(onClick = {
                                 message = ""
                                 DirectorInstaller.start(context)
-                            }) { Text(if (repair) "修复 AI 编排" else "安装 AI 编排") }
+                            }) { Text(if (repair) "修复 AI 编排" else "启用 AI 编排") }
                         }
-                        Text(installation.status.ifEmpty { "可选 · 从 GitHub 下载 1.15 GB，自动解压，需预留 2.5 GB" },
+                        Text(installation.status.ifEmpty { "内置模型 · 离线解压需 1.3 GB 空间" },
                             style = PicoTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
                     }
                 } else Text(if (guiding) "预演盒会在主窗右侧打开。也可以直接点「沉浸放映」。"

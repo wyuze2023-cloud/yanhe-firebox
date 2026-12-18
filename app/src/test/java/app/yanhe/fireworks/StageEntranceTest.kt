@@ -11,7 +11,7 @@ class StageEntranceTest {
             var last = 0f
             var case = 1f
             for (frame in 0..frames) {
-                val t = StageEntrance.expansion(frame * 1000f / hz / StageEntrance.ExpandMs)
+                val t = StageEntrance.entranceProgress(frame * 1000f / hz / StageEntrance.ExpandMs)
                 assertTrue(t >= last && t <= 1f)
                 assertTrue(t - last < .018f)
                 assertTrue(DisplayCase.opacity(t) <= case)
@@ -21,6 +21,14 @@ class StageEntranceTest {
             assertEquals(1f, last, 0f)
             assertEquals(0f, case, 0f)
         }
+    }
+
+    @Test fun motionIsResponsiveWithoutSpeedingUpShowTime() {
+        assertTrue(StageEntrance.CoverFadeMs < 150 && StageEntrance.PanelMs < 150)
+        assertTrue(StageEntrance.SwitchMs < 300 && StageEntrance.ExpandMs <= 1100)
+        assertEquals(.5f, StageEntrance.entranceProgress(.5f), .00001f)
+        assertEquals(.85f, FireworkTiming.LaunchSeconds, .00001f)
+        assertEquals(.39f, GroundCue.CandleBeat, .00001f)
     }
 
     @Test fun latePanoramaHasIndependentFadeAndMixedKeepsItsOwnMask() {
