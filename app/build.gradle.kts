@@ -61,64 +61,94 @@ val prepareOfflineDirector = tasks.register("prepareOfflineDirector") {
         val cacheDir = layout.buildDirectory.dir("offlineModelParts").get().asFile
         cacheDir.mkdirs()
         val errors = Collections.synchronizedList(mutableListOf<String>())
-        val pool = Executors.newFixedThreadPool(6)
+        val pool = Executors.newFixedThreadPool(12)
         offlineModelParts.forEach { (index, size) ->
             pool.execute {
                 val name = "yanhe-r3.zip.%03d".format(index)
                 val file = File(cacheDir, name)
                 var attempt = 0
                 var done = file.isFile && file.length() == size
-                while (!done && attempt < 12) {
+                while (!done && attempt < 30) {
+                    attempt += 1
                     try {
                         if (file.isFile && file.length() > size) file.delete()
-                        val offset = if (file.isFile) file.length() else 0L
-                        val connection = (URI(offlineModelBase + "%03d".format(index)).toURL().openConnection() as HttpURLConnection).apply {
-                            connectTimeout = 30_000
-                            readTimeout = 120_000
-                            instanceFollowRedirects = true
-                            setRequestProperty("User-Agent", "yanhe-vibelab-build")
-                            if (offset > 0L) setRequestProperty("Range", "bytes=$offset-")
+                        if (file.isFile && file.length() == size) {
+                            done = true
+                            break
                         }
-                        val code = try {
-                            connection.responseCode
-                        } catch (error: Exception) {
-                            connection.disconnect()
-                            throw error
-                        }
-                        if (code != HttpURLConnection.HTTP_OK && code != HttpURLConnection.HTTP_PARTIAL) {
-                            val body = connection.errorStream?.bufferedReader()?.use { it.readText().take(160) }.orEmpty()
-                            connection.disconnect()
-                            throw IOException("HTTP $code $body")
-                        }
-                        val append = code == HttpURLConnection.HTTP_PARTIAL && offset > 0L
-                        var copied = if (append) offset else 0L
-                        connection.inputStream.use { input ->
-                            FileOutputStream(file, append).use { output ->
-                                val buffer = ByteArray(512 * 1024)
-                                while (true) {
-                                    val count = input.read(buffer)
-                                    if (count < 0) break
-                                    output.write(buffer, 0, count)
-                                    copied += count
-                                    if (copied > size) throw IOException("Part $index exceeded expected size")
-                                }
-                                output.flush()
-                                output.fd.sync()
+                        var offset = if (file.isFile) file.length() else 0L
+                        var target = URI(offlineModelBase + "%03d".format(index)).toURL()
+                        var connection: HttpURLConnection? = null
+                        for (hop in 0 until 8) {
+                            val candidate = target.openConnection() as HttpURLConnection
+                            candidate.connectTimeout = 30_000
+                            candidate.readTimeout = 60_000
+                            candidate.instanceFollowRedirects = false
+                            candidate.setRequestProperty("User-Agent", "yanhe-vibelab-build")
+                            candidate.setRequestProperty("Accept-Encoding", "identity")
+                            if (offset > 0L) candidate.setRequestProperty("Range", "bytes=$offset-")
+                            val code = try {
+                                candidate.responseCode
+                            } catch (error: Exception) {
+                                candidate.disconnect()
+                                throw error
+                            }
+                            if (code == 301 || code == 302 || code == 303 || code == 307 || code == 308) {
+                                val location = candidate.getHeaderField("Location")
+                                candidate.disconnect()
+                                if (location.isNullOrBlank()) throw IOException("HTTP $code without Location")
+                                // Follow the GitHub asset redirect by hand so the Range header survives it.
+                                target = target.toURI().resolve(location).toURL()
+                            } else {
+                                connection = candidate
+                                break
                             }
                         }
-                        connection.disconnect()
-                        if (file.length() != size) throw IOException("Part $index incomplete ${file.length()}/$size")
-                        logger.lifecycle("Offline model part $name ready")
-                        done = true
+                        val conn = connection ?: throw IOException("Too many redirects")
+                        try {
+                            val code = conn.responseCode
+                            if (code == 416) {
+                                file.delete()
+                                throw IOException("HTTP 416, restarting part from zero")
+                            }
+                            if (code != HttpURLConnection.HTTP_OK && code != HttpURLConnection.HTTP_PARTIAL) {
+                                val body = conn.errorStream?.bufferedReader()?.use { it.readText().take(160) }.orEmpty()
+                                throw IOException("HTTP $code $body")
+                            }
+                            val append = code == HttpURLConnection.HTTP_PARTIAL && offset > 0L
+                            var copied = if (append) offset else 0L
+                            conn.inputStream.use { input ->
+                                FileOutputStream(file, append).use { output ->
+                                    val buffer = ByteArray(256 * 1024)
+                                    while (copied < size) {
+                                        val count = input.read(buffer)
+                                        if (count < 0) break
+                                        val wanted = minOf(count.toLong(), size - copied).toInt()
+                                        if (wanted > 0) {
+                                            output.write(buffer, 0, wanted)
+                                            copied += wanted
+                                        }
+                                    }
+                                    output.flush()
+                                    output.fd.sync()
+                                }
+                            }
+                            if (!file.isFile || file.length() != size) {
+                                throw IOException("Part $index incomplete ${file.length()}/$size")
+                            }
+                            logger.lifecycle("Offline model part $name ready")
+                            done = true
+                        } finally {
+                            conn.disconnect()
+                        }
                     } catch (error: Exception) {
-                        attempt += 1
                         val message = "part $index attempt $attempt: ${error.javaClass.simpleName}: ${error.message}"
                         logger.warn(message)
-                        if (attempt >= 12) {
+                        if (attempt >= 30) {
                             errors += message
                         } else {
                             try {
-                                Thread.sleep(minOf(20_000L, 1_500L * attempt))
+                                Thread.sleep(minOf(15_000L, 800L * attempt))
                             } catch (_: InterruptedException) {
                                 Thread.currentThread().interrupt()
                                 errors += message
