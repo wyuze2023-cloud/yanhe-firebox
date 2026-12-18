@@ -5,9 +5,9 @@ app:
   description: |-
     《烟火造梦师》是一场从桌面走向夜空的空间烟花秀。
 
-    从五场精选节目中挑一场，在透明亚克力盒里预演。侧身看看烟花的纵深，再进入沉浸放映，转动头显旋钮，让房间与夜空交融。
+    从五场精选节目中挑一场，或用系统听写、键盘输入一句心愿，让本机 AI 编排一场烟花。先在透明亚克力盒里预演，暂停后侧身看看花火的纵深。
 
-    试试左右追逐、对称齐射和五种指尖烟花。节目支持微调、另存和切换，最多 60 发、180 秒。支持原生 ARM64 推理的预览版另可选装本地 AI 编排模型。
+    进入沉浸放映，在控制栏切换现实房间、荒原银河与无灯草原。看五个发射口高低接力，或捏合指尖，点亮五种手持烟花。节目可微调、另存和切换，最长 180 秒，最多 60 发。
 
     夜空全景来自 Greg Zaal 在 Poly Haven 发布的 CC0 素材。主烟火音效和宣传主视觉由项目程序生成。
   tags: [ vibelab_server_vibe_app_tag_media_entertainment ]
@@ -22,11 +22,11 @@ app:
     - release-assets/competition/detail-05.jpg
 version:
   name: "1.1"
-  notes: 新增精选节目、节目库、空间指引、亚克力预演盒、夜空动态照明、指尖烟花及可选的本机编排。
+  notes: 新增五口联动、分层空间音效与分步空间指引。离线预览包内置本机 AI 编排模型。
   contact_email: 2182686448@qq.com
   review_notes: |-
     目标设备为 PICO Space Pro，使用 Spatial SDK 6.2.8。精选节目无需模型或联网。
-    x86 模拟器不支持原生 ARM64 模型推理。完整手势、旋钮和本地推理体验需在兼容头显上验证。
+    x86 模拟器不支持原生 ARM64 模型推理。离线预览包首次在兼容 ARM64 头显启动时自动解压模型，另需 1.3 GB 可用空间。系统听写的联网要求由头显决定。
 build:
   repo_url: https://github.com/wyuze2023-cloud/yanhe-firebox
   repo_visibility: public
