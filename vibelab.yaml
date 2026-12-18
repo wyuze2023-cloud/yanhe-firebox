@@ -21,7 +21,7 @@ app:
     - release-assets/competition/detail-04.jpg
     - release-assets/competition/detail-05.jpg
 version:
-  name: "1.1"
+  name: "1.2"
   notes: 新增五口联动、分层空间音效与分步空间指引。离线预览包内置本机 AI 编排模型。
   contact_email: 2182686448@qq.com
   review_notes: |-
