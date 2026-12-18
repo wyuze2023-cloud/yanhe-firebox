@@ -1,4 +1,4 @@
-# 烟火造梦师 · 1.1 RC10
+# 烟火造梦师 · 1.3
 
 ![烟火造梦师 · 把你的梦，放上夜空](release-assets/competition/landscape.jpg)
 
@@ -8,8 +8,8 @@
 
 ## 安装和本地 AI 编排
 
-1. 安装下方构建的 RC10 预览 APK 即可使用精选节目。此包为 ARM64、Android API 35 及以上的 PICO 空间应用，与商店版分开安装，沿用调试包的应用 ID 和本机测试签名。若已安装同签名的调试包，会原位更新。请保留自己的节目存档。
-2. RC10 离线预览包约 1.28 GB，已内置压缩的 R3 模型。首次在原生 ARM64 头显打开首页，会在后台离线解压并校验，安装应用后另需 1.3 GB 可用空间。期间可以先看精选，取消后可点「启用 AI 编排」重新解压。已有完整 R3 模型会沿用。模拟器 x86 环境仅显示精选节目。
+1. 从 PICO Vibe Lab 安装 1.3 应用即可使用精选节目与本机 AI 编排，无需另行下载模型。应用为 ARM64、Android API 35 及以上的 PICO 空间应用，安装包约 1.28 GB。
+2. 安装包直接内置压缩的 R3 模型。首次在原生 ARM64 头显打开首页，会在后台离线解压并校验，安装应用后另需约 1.3 GB 可用空间。期间可以先看精选节目，取消后可点「启用 AI 编排」重新解压。已有完整 R3 模型会沿用。模拟器 x86 环境仅显示精选节目。
 3. 用键盘听写或输入「海上日出，最后三发金色齐射」，点「AI 编排并预演」。模型只做本机节目编排，系统听写的联网需求由头显决定。无需配置云端 API Key。
 
 ## 体验路径
@@ -45,24 +45,23 @@ Windows 环境使用 JDK 17、Android SDK 35 和 Gradle Wrapper。PICO Spatial S
 
 输出为 `app/build/outputs/apk/debug/app-debug.apk`。调试包 `app.yanhe.fireworks.debug` 可与商店包 `app.yanhe.fireworks` 并存。常规构建可直接使用精选节目、微调、预演、放映和节目库。三项模型回放测试需要本机实验数据，未配置时自动跳过。
 
-### 构建内置模型与本地推理运行库的离线预览包
+### 内置模型与本地推理运行库
 
-构建机需要准备 `.pico/qwen2b/yanhe-r3.zip`，模型来源、许可与权重校验值见 [R3 说明](distribution/model/README.md)。该文件随固定版本模型归档，末段的手动安装步骤只适用于旧版。已有完整压缩包可直接使用。只有历史 [RC4 分段](https://github.com/wyuze2023-cloud/yanhe-firebox/releases/tag/v1.1.0-rc4) 时，将 18 个分段置于同一目录并在该目录执行以下命令，随后将合并文件放到上述位置。头显无需访问 GitHub。
+安装包直接内置本机 AI 编排模型与 ARM64 CPU 推理库，用户安装后无需联网下载模型。首次在头显打开首页时，应用会在后台把压缩模型解压到应用外部文件目录并做 SHA-256 校验，需预留约 1.3 GB 可用空间；可在首页取消后重新点击“启用 AI 编排”。
 
-~~~powershell
-python -c "from pathlib import Path; import shutil; out=open('yanhe-r3.zip','xb'); [shutil.copyfileobj(Path(f'yanhe-r3.zip.{i:03}').open('rb'),out) for i in range(1,19)]; out.close()"
-~~~
-
-Gradle 会验证 ZIP 的 SHA-256 为 `1396280961966da6d67f7b7411fe9ee2c929290a02c8fb5816304efdb9bfcddf`，以未二次压缩形式写入 APK。用 Python 3.11 或以上运行准备脚本，下载并核对固定版本的 llama.cpp Android 运行库。
+`app/src/main/jniLibs/arm64-v8a/` 随仓库保存 15 个预编译 ARM64 原生库，许可文件位于 `app/src/main/assets/licenses/`。模型权重与压缩包仍不进入 Git：`prepareOfflineDirector` Gradle 任务会在构建时读取 `.pico/qwen2b/yanhe-r3.zip`（本地已准备时），否则并行下载 [RC4 公开分段](https://github.com/wyuze2023-cloud/yanhe-firebox/releases/tag/v1.1.0-rc4) 的 18 个分片并拼装，校验 SHA-256 为 `1396280961966da6d67f7b7411fe9ee2c929290a02c8fb5816304efdb9bfcddf` 后以未二次压缩形式写入 APK。分片缓存位于 `app/build/offlineModelParts/`，中断后可续传或用 `-PforceOfflineModelDownload=true` 强制走下载流程。模型来源、许可与权重校验值见 [R3 说明](distribution/model/README.md)。
 
 ~~~powershell
-python tools/prepare_director.py --cpu
-./gradlew.bat -PsideBySideDebug=true -PdirectorRuntime=cpu assemblePreview
+./gradlew.bat -PsideBySideDebug=true assembleRelease testDebugUnitTest "-Dorg.gradle.jvmargs=-Xmx2048m -Dfile.encoding=GBK"
 ~~~
 
-输出为 `app/build/outputs/apk/preview/app-preview.apk`。preview 使用 release 配置、关闭可调试标记，使用本机测试证书签名，保留 .debug 包名。不同电脑的默认测试证书不同。正式商店包需独立签名。调试时可使用 assembleDebug 和相同的 Gradle 属性。Space Pro 预览包使用 ARM64 CPU 运行库。实验用 Snapdragon 运行库即使关闭 GPU 也会链接 libOpenCL.so，当前头显无法加载该依赖。
+Release 包输出为 `app/build/outputs/apk/release/app-release-unsigned.apk`，由商店平台统一签名。本地侧载调试可使用：
 
-GGUF 权重和压缩包均不进入 Git。训练工具见 [tools/director_training](tools/director_training/)。带 `-PdirectorRuntime` 的构建必须包含内置模型，缺少压缩包时构建会直接报错。
+~~~powershell
+./gradlew.bat -PsideBySideDebug=true assemblePreview
+~~~
+
+预览包输出为 `app/build/outputs/apk/preview/app-preview.apk`，之前带 `-PdirectorRuntime=cpu` 的构建方式已合并为默认构建流程。preview 使用 release 配置、关闭可调试标记、使用本机测试证书签名并保留 `.debug` 包名；不同电脑的默认测试证书不同，正式商店包需由平台签名。调试时可使用 assembleDebug，同样会下载/打包模型。
 
 ## 模拟器验证
 
