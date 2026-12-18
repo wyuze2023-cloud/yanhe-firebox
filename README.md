@@ -49,7 +49,7 @@ Windows 环境使用 JDK 17、Android SDK 35 和 Gradle Wrapper。PICO Spatial S
 
 安装包直接内置本机 AI 编排模型与 ARM64 CPU 推理库，用户安装后无需联网下载模型。首次在头显打开首页时，应用会在后台把压缩模型解压到应用外部文件目录并做 SHA-256 校验，需预留约 1.3 GB 可用空间；可在首页取消后重新点击“启用 AI 编排”。
 
-`app/src/main/jniLibs/arm64-v8a/` 随仓库保存 15 个预编译 ARM64 原生库，许可文件位于 `app/src/main/assets/licenses/`。模型权重与压缩包仍不进入 Git：`prepareOfflineDirector` Gradle 任务会在构建时读取 `.pico/qwen2b/yanhe-r3.zip`（本地已准备时），否则并行下载 [RC4 公开分段](https://github.com/wyuze2023-cloud/yanhe-firebox/releases/tag/v1.1.0-rc4) 的 18 个分片并拼装，校验 SHA-256 为 `1396280961966da6d67f7b7411fe9ee2c929290a02c8fb5816304efdb9bfcddf` 后以未二次压缩形式写入 APK。分片缓存位于 `app/build/offlineModelParts/`，中断后可续传或用 `-PforceOfflineModelDownload=true` 强制走下载流程。模型来源、许可与权重校验值见 [R3 说明](distribution/model/README.md)。
+`app/src/main/jniLibs/arm64-v8a/` 随仓库保存 15 个预编译 ARM64 原生库，许可文件位于 `app/src/main/assets/licenses/`。模型权重与压缩包仍不进入 Git：`prepareOfflineDirector` Gradle 任务会在构建时读取 `.pico/qwen2b/yanhe-r3.zip`（本地已准备时），否则并行下载 [RC4 公开分段](https://github.com/wyuze2023-cloud/yanhe-firebox/releases/tag/v1.1.0-rc4) 的 18 个分片并拼装，校验 SHA-256 为 `1396280961966da6d67f7b7411fe9ee2c929290a02c8fb5816304efdb9bfcddf` 后以未二次压缩形式写入 APK。构建时先尝试 `gh-proxy.com` 等公共 GitHub 下载镜像前缀，镜像失败或速度过低时回退 GitHub 官方地址，所有来源最终按同一 SHA-256 校验。分片缓存位于 `app/build/offlineModelParts/`，中断后可续传或用 `-PforceOfflineModelDownload=true` 强制走下载流程。模型来源、许可与权重校验值见 [R3 说明](distribution/model/README.md)。
 
 ~~~powershell
 ./gradlew.bat -PsideBySideDebug=true assembleRelease testDebugUnitTest "-Dorg.gradle.jvmargs=-Xmx2048m -Dfile.encoding=GBK"

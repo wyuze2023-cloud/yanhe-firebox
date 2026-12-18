@@ -20,6 +20,16 @@ val offlineModelSize = 1_148_903_001L
 val offlineModelSha = "1396280961966da6d67f7b7411fe9ee2c929290a02c8fb5816304efdb9bfcddf"
 val offlineModelParts = (1..17).map { it to 67_108_864L } + (18 to 8_052_313L)
 val offlineModelBase = "https://github.com/wyuze2023-cloud/yanhe-firebox/releases/download/v1.1.0-rc4/yanhe-r3.zip."
+// Vibe Lab build workers sit in mainland China where GitHub release assets can be too slow
+// for the build timeout. Try public mirror prefixes first, keep GitHub as fallback, and
+// always verify the assembled archive against the pinned SHA-256 below.
+val offlineModelMirrorPrefixes = listOf(
+    "https://gh-proxy.com/",
+    "https://hk.gh-proxy.com/",
+    "https://gh-proxy.org/",
+    "https://gh.nxnow.top/",
+    "https://cdn.gh-proxy.com/",
+)
 
 fun sha256Of(file: File): String {
     val digest = MessageDigest.getInstance("SHA-256")
@@ -76,13 +86,21 @@ val prepareOfflineDirector = tasks.register("prepareOfflineDirector") {
                             done = true
                             break
                         }
+                        val officialUrl = offlineModelBase + "%03d".format(index)
+                        val mirrorIndex = when {
+                            attempt <= offlineModelMirrorPrefixes.size -> attempt - 1
+                            attempt % 2 == 0 -> -1
+                            else -> (attempt / 2) % offlineModelMirrorPrefixes.size
+                        }
+                        val sourceUrl = if (mirrorIndex < 0) officialUrl else offlineModelMirrorPrefixes[mirrorIndex] + officialUrl
+                        val strictMirror = mirrorIndex >= 0
                         var offset = if (file.isFile) file.length() else 0L
-                        var target = URI(offlineModelBase + "%03d".format(index)).toURL()
+                        var target = URI(sourceUrl).toURL()
                         var connection: HttpURLConnection? = null
                         for (hop in 0 until 8) {
                             val candidate = target.openConnection() as HttpURLConnection
-                            candidate.connectTimeout = 30_000
-                            candidate.readTimeout = 60_000
+                            candidate.connectTimeout = 20_000
+                            candidate.readTimeout = if (strictMirror) 25_000 else 60_000
                             candidate.instanceFollowRedirects = false
                             candidate.setRequestProperty("User-Agent", "yanhe-vibelab-build")
                             candidate.setRequestProperty("Accept-Encoding", "identity")
@@ -113,10 +131,15 @@ val prepareOfflineDirector = tasks.register("prepareOfflineDirector") {
                             }
                             if (code != HttpURLConnection.HTTP_OK && code != HttpURLConnection.HTTP_PARTIAL) {
                                 val body = conn.errorStream?.bufferedReader()?.use { it.readText().take(160) }.orEmpty()
-                                throw IOException("HTTP $code $body")
+                                throw IOException("HTTP $code from $sourceUrl $body")
+                            }
+                            if (conn.contentType.orEmpty().lowercase().contains("text/html")) {
+                                throw IOException("Unexpected HTML response from $sourceUrl")
                             }
                             val append = code == HttpURLConnection.HTTP_PARTIAL && offset > 0L
                             var copied = if (append) offset else 0L
+                            val attemptStartBytes = copied
+                            val attemptStartNs = System.nanoTime()
                             conn.inputStream.use { input ->
                                 FileOutputStream(file, append).use { output ->
                                     val buffer = ByteArray(256 * 1024)
@@ -128,9 +151,15 @@ val prepareOfflineDirector = tasks.register("prepareOfflineDirector") {
                                             output.write(buffer, 0, wanted)
                                             copied += wanted
                                         }
+                                        if (strictMirror) {
+                                            val elapsed = (System.nanoTime() - attemptStartNs) / 1_000_000_000.0
+                                            val gained = copied - attemptStartBytes
+                                            if (elapsed > 25.0 && gained > 0 && gained / elapsed < 80_000.0) {
+                                                throw IOException("Mirror too slow: ${(gained / elapsed / 1024).toInt()} KB/s from $sourceUrl")
+                                            }
+                                        }
                                     }
                                     output.flush()
-                                    output.fd.sync()
                                 }
                             }
                             if (!file.isFile || file.length() != size) {
